@@ -569,6 +569,7 @@ export const de: Record<string, string> = {
   "Save this device as a device definition in the library": "Dieses Betriebsmittel als Gerätedefinition in der Bibliothek speichern",
   "Save to": "Speichern in",
   "Saved": "Gespeichert",
+  "Tag names used more than once (the PLC tool would refuse the file): {names}": "Mehrfach verwendete Variablennamen (das SPS-Programm würde die Datei ablehnen): {names}",
   "Opening folders needs a Chromium-based browser (Chrome, Edge) or the Wirewright desktop app.": "Ordner öffnen braucht einen Chromium-Browser (Chrome, Edge) oder die Wirewright-Desktop-App.",
   "Delete page {page}?": "Seite {page} löschen?",
   "Remove {language} from the project languages? Texts already translated to {language} stay in the files but are no longer shown.": "{language} aus den Projektsprachen entfernen? Bereits nach {language} übersetzte Texte bleiben in den Dateien, werden aber nicht mehr angezeigt.",

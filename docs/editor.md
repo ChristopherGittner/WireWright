@@ -359,7 +359,9 @@ what a symbol is used for, e.g. "Motor 1 rechts".
   GX Works3 labels. TIA takes tag names as they are; for Codesys and GX Works3
   names are written as IEC identifiers (umlauts spelled out, other characters
   as `_`: `Förderband -B1` → `Foerderband_B1`). The Issues panel warns about
-  names the PLC family does not accept.
+  names the PLC family does not accept. Tag names used more than once (not
+  case sensitive, as written in the file) stop the TIA, Codesys and GX Works3
+  exports with a message naming them; the I/O list (CSV) is still written.
 - **PLC tab:** the PLCs with their cards (by slot) and each card's channels
   with address, function and where they are drawn. Cards belong to the
   project, drawn or not (cards are added with ⊞, see below). A card not drawn yet is marked ● orange ("not drawn"); drag it onto a

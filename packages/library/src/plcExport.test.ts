@@ -1,4 +1,4 @@
-import { exportFormats, exportPlc, identifier, ProjectDocument, type SchematicPage } from '@wirewright/core';
+import { duplicateTagNames, exportFormats, exportPlc, identifier, ProjectDocument, type SchematicPage } from '@wirewright/core';
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDemoProject, createStandardLibrary } from './index.js';
@@ -61,6 +61,18 @@ describe('PLC exports', () => {
     expect(gvl).toContain('\tFoerderband_B1_laeuft AT %IX0.0 : BOOL; (* Start ( *Taster* ) zweite Zeile – ');
     expect(gvl).toContain('\tDI2_4A1 AT %IX0.1 : BOOL;');
     expect(['9V', '_x', 'a__b', 'Ölstand', '', 'Ventil 1 auf!'].map(identifier)).toEqual(['_9V', 'x', 'a_b', 'Oelstand', 'IO', 'Ventil_1_auf']);
+  });
+
+  it('refuses tag names used twice for the PLC tools (also after the name cleanup), not for the I/O list', () => {
+    const doc = demo('codesys');
+    const card = (doc.state.pages.p_plc as SchematicPage).items.find((i) => i.id === 'i_dicard')!;
+    const plc = structuredClone(card.props!.plc!);
+    plc.channels[0]!.name = 'Band ein';
+    plc.channels[1]!.name = 'band_ein';
+    doc.apply({ type: 'setItemProperties', pageId: 'p_plc', itemId: 'i_dicard', props: { plc } });
+    expect(duplicateTagNames(doc.reportContext(), 'PLC1', 'codesys')).toEqual(['Band ein', 'band_ein']);
+    expect(() => exportPlc(doc.reportContext(), 'PLC1', 'codesys', 'de')).toThrow(/used more than once/);
+    expect(() => exportPlc(doc.reportContext(), 'PLC1', 'csv', 'de')).not.toThrow();
   });
 
   it('GX Works3 global labels with octal X/Y devices (FX)', () => {

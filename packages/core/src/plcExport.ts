@@ -40,8 +40,28 @@ function station(ctx: ReportContext, name: string): PlcStation {
   return found;
 }
 
+/**
+ * Tag names that occur more than once in the export for a PLC tool (as written there: Codesys and
+ * GX Works3 identifiers). The tools refuse such a file, so the export does too. The CSV I/O list
+ * is documentation and has no such limit.
+ */
+export function duplicateTagNames(ctx: ReportContext, stationName: string, format: PlcExportFormat): string[] {
+  if (format === 'csv') return [];
+  const s = station(ctx, stationName);
+  const written = channelsOf(ctx, s, ctx.state.project.settings.displayLanguage)
+    .filter(({ info }) => format === 'gxworks3' || info.address)
+    .map(({ info }) => ({ name: info.name, as: (format === 'tia' ? info.name : identifier(info.name)).toLowerCase() }));
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  // TIA Portal and IEC 61131-3 names are not case sensitive. The names are given as typed, to find them.
+  for (const { as } of written) (seen.has(as) ? twice : seen).add(as);
+  return [...new Set(written.filter((w) => twice.has(w.as)).map((w) => w.name))];
+}
+
 export function exportPlc(ctx: ReportContext, stationName: string, format: PlcExportFormat, language: string, ioListForm?: FormDefinition): PlcExportFile {
   const s = station(ctx, stationName);
+  const duplicates = duplicateTagNames(ctx, stationName, format);
+  if (duplicates.length > 0) throw new Error(`Tag names used more than once (the PLC tool would refuse the file): ${duplicates.join(', ')}`);
   const base = `${ctx.state.project.name}-${s.name}`.replace(/[^\p{L}\p{N}._-]+/gu, '_');
   switch (format) {
     case 'csv': {

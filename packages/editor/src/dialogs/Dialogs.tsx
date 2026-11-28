@@ -20,6 +20,7 @@ import {
   partId,
   partsTable,
   readPartsTable,
+  duplicateTagNames,
   xlsx,
   tableToCsv,
   type PartDefinition,
@@ -2360,6 +2361,8 @@ function PlcDialog({ station: initialStation }: { station?: string | undefined }
   };
   const exportFile = () => {
     try {
+      const duplicates = duplicateTagNames(doc.reportContext(), station, format);
+      if (duplicates.length > 0) return store.notify(tr('Tag names used more than once (the PLC tool would refuse the file): {names}', { names: duplicates.join(', ') }), true);
       const file = exportPlc(doc.reportContext(), station, format, language);
       void store.host.saveFile(file.fileName, file.content, file.mimeType);
     } catch (error) {
