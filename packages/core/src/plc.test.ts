@@ -59,6 +59,20 @@ describe('I/O cards and points', () => {
     expect(points.every((p) => p.direction === 'left' && p.x === 196)).toBe(true);
   });
 
+  it('tag names: TIA accepts umlauts and spaces, Codesys wants identifiers', () => {
+    const { doc, pageId } = cardProject();
+    const card = (doc.state.pages[pageId] as SchematicPage).items.find((i) => i.id === 'i_card')!;
+    const plc = structuredClone(card.props!.plc!);
+    plc.channels[0]!.name = 'Förderband läuft';
+    plc.channels[1]!.name = 'Band "1"';
+    doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_card', props: { plc } });
+    const invalid = () => doc.plc().issues.filter((i) => i.code === 'plc.invalidName').map((i) => i.message);
+    expect(invalid()).toHaveLength(1);
+    expect(JSON.stringify(invalid())).toContain('Band');
+    doc.apply({ type: 'setPlcs', plcs: [{ name: 'PLC1', family: 'codesys' }] });
+    expect(invalid()).toHaveLength(2);
+  });
+
   it('derives addresses, names and cross-references of the slaves', () => {
     const { doc, tag } = cardProject();
     doc.apply(placeFunctionCommand(wago, 2, library, { pageId: 'p_six', x: column(4), y: 100, tag, id: 'i_di2' }));

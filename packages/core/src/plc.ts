@@ -276,6 +276,15 @@ function defaultName(product: string, channel: IoChannel): string {
   return `${channel.kind}${channel.channel}_${product}`.replace(/[^A-Za-z0-9_]/g, '_');
 }
 
+/**
+ * TIA Portal accepts any text up to 128 characters without `"` (tags are quoted in
+ * the code); Codesys and GX Works3 want IEC 61131-3 identifiers.
+ */
+function validTagName(station: PlcStation, name: string): boolean {
+  if (station.family === 'siemens') return name.length <= 128 && !name.includes('"') && name.trim() === name;
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !name.includes('__');
+}
+
 /** Address overlaps and duplicate tag names within each PLC. */
 function checkStations(cards: PlcCardInfo[], issues: Issue[]): void {
   const byStation = new Map<string, PlcCardInfo[]>();
@@ -311,7 +320,7 @@ function checkStations(cards: PlcCardInfo[], issues: Issue[]): void {
     const names = new Map<string, PlcCardInfo>();
     for (const card of list) {
       for (const c of card.channels) {
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.name)) {
+        if (!validTagName(station, c.name)) {
           issues.push({ severity: 'warning', code: 'plc.invalidName', ...issueMessage('{channel}: "{name}" is not a valid PLC tag name', { channel: name, name: c.name }), pageId: card.pageId, itemId: card.itemId, device: card.device });
         }
         if (names.has(c.name)) {
