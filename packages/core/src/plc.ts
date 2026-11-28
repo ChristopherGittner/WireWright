@@ -73,8 +73,10 @@ export function parseStart(station: PlcStation, kind: IoKind, text: string): num
   const t = text.trim().toUpperCase();
   if (t === '') return undefined;
   if (station.family === 'mitsubishi') {
-    const m = /^[XY]?([0-9A-F]+)$/.exec(t);
-    const radix = station.mitsubishiSeries === 'fx' ? 8 : 16;
+    const octal = station.mitsubishiSeries === 'fx';
+    // parseInt stops at the first invalid digit: X19 must not become X1.
+    const m = (octal ? /^[XY]?([0-7]+)$/ : /^[XY]?([0-9A-F]+)$/).exec(t);
+    const radix = octal ? 8 : 16;
     const value = m ? Number.parseInt(m[1]!, radix) : Number.NaN;
     return Number.isNaN(value) ? undefined : value;
   }

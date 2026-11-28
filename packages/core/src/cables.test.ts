@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coresFromType } from './cables.js';
+import { coresFromType, formatWireNumber } from './cables.js';
 import { reportRows } from './reports.js';
 import { resolveSymbol } from './symbols.js';
 import type { Command } from './commands/schema.js';
@@ -26,6 +26,12 @@ describe('cores from the type designation', () => {
     ]);
     expect(coresFromType('12G1', 'colors')?.cores[0]).toEqual({ id: '1', number: '1', color: 'BK' });
     expect(coresFromType('nonsense')).toBeUndefined();
+  });
+
+  it('reads pairs and triples: 2x2x0.5 is 4 cores of 0.5 mm²', () => {
+    const pairs = coresFromType('LiYCY 2x2x0,5');
+    expect(pairs?.crossSection).toBe(0.5);
+    expect(pairs?.cores.map((c) => c.id)).toEqual(['1', '2', '3', '4']);
   });
 });
 
@@ -95,6 +101,13 @@ describe('wires', () => {
       ['BK', 1.5, 'L2', '2'],
       ['GNYE', 1.5, 'PE', 'PE'],
     ]);
+  });
+
+  it('formats without {counter} still give distinct numbers; placeholders are filled literally', () => {
+    const { doc } = cableProject();
+    doc.apply({ type: 'setProjectSettings', settings: { wireNumbering: { format: '{page}.{column}' } } });
+    expect(doc.wires().wires.map((w) => w.number)).toEqual(['5.3', '5.3.1', '5.3.2']);
+    expect(formatWireNumber('{page}-{counter}/{page}', { page: 'A$&B', column: '1', row: 'A', counter: '2' })).toBe('A$&B-2/A$&B');
   });
 
   it('keeps numbers written on wire markers and skips them when counting', () => {

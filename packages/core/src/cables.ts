@@ -29,13 +29,21 @@ const HD308: Record<string, string[]> = {
   '5G': ['BN', 'BK', 'GY', 'BU', 'GNYE'],
 };
 
+/** Fills `{page}`, `{column}`, `{row}` and `{counter}` (every occurrence; values are taken literally). */
+export function formatWireNumber(format: string, values: Record<'page' | 'column' | 'row' | 'counter', string>): string {
+  return format.replace(/\{(page|column|row|counter)\}/g, (_, key: keyof typeof values) => values[key]);
+}
+
 /**
  * Cores of a cable from its type designation: `5G1.5` (5 cores, one
- * green-yellow, 1.5 mm²) or `7x0.75` (no green-yellow core). Colors follow
+ * green-yellow, 1.5 mm²), `7x0.75` (no green-yellow core) or `2x2x0.5` (two
+ * pairs: 4 cores). Colors follow
  * HD 308 for up to 5 cores; otherwise, or when asked for, cores are numbered.
  */
 export function coresFromType(type: string, identification: 'numbers' | 'colors' | 'both' = 'numbers'): { cores: CableCore[]; crossSection: number } | undefined {
-  const m = /(\d+)\s*([xXgG])\s*(\d+(?:[.,]\d+)?)/.exec(type);
+  // Pairs or triples first: `2x2x0.5` is 4 cores of 0.5 mm².
+  const twisted = /(\d+)\s*[xX]\s*(\d+)\s*[xX]\s*(\d+(?:[.,]\d+)?)/.exec(type);
+  const m = twisted ? ([twisted[0], String(Number(twisted[1]) * Number(twisted[2])), 'x', twisted[3]] as const) : /(\d+)\s*([xXgG])\s*(\d+(?:[.,]\d+)?)/.exec(type);
   if (!m) return undefined;
   const count = Number(m[1]);
   const withPe = m[2]!.toUpperCase() === 'G';
@@ -325,11 +333,9 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
       let counter = counters.get(key) ?? 0;
       do {
         counter++;
-        number = settings.wireNumbering.format
-          .replace('{page}', page.name)
-          .replace('{column}', String(column))
-          .replace('{row}', row)
-          .replace('{counter}', String(counter));
+        number = formatWireNumber(settings.wireNumbering.format, { page: page.name, column: String(column), row, counter: String(counter) });
+        // Without {counter} in the format the same number would come again and again.
+        if (!settings.wireNumbering.format.includes('{counter}') && counter > 1) number += `.${counter - 1}`;
       } while (taken.has(number));
       counters.set(key, counter);
       taken.add(number);

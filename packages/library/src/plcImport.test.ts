@@ -42,6 +42,20 @@ describe('PLC tag import', () => {
     expect(plan(doc, xlsx, true).changes).toEqual([]);
   });
 
+  it('writes into cards that are not drawn (card store)', () => {
+    const doc = demo();
+    const strings = ['Name', 'Logical Address', 'B_Endlage', '%E10.0'];
+    const shared = `<sst>${strings.map((t) => `<si><t>${t}</t></si>`).join('')}</sst>`;
+    const cell = (ref: string, i: number) => `<c r="${ref}" t="s"><v>${i}</v></c>`;
+    const sheet = `<worksheet><sheetData><row r="1">${cell('A1', 0)}${cell('D1', 1)}</row><row r="2">${cell('A2', 2)}${cell('D2', 3)}</row></sheetData></worksheet>`;
+    const xlsx = zipSync({ 'xl/sharedStrings.xml': strToU8(shared), 'xl/worksheets/sheet1.xml': strToU8(sheet) });
+    doc.apply({ type: 'deleteItems', pageId: 'p_plc', itemIds: ['i_dicard'] });
+    const result = plan(doc, xlsx);
+    expect(result.changes.map((c) => [c.pageId, c.name?.to])).toEqual([['p_plccards', 'B_Endlage']]);
+    expect(() => doc.apply(plcTagImportCommands(doc.state, result.changes, 'de'))).not.toThrow();
+    expect(plan(doc, xlsx).changes).toEqual([]);
+  });
+
   it('reads a Codesys GVL (comments without the card note)', () => {
     const doc = demo('codesys');
     const gvl = codesysGvl(doc.reportContext(), doc.state.project.plcs[0]!, 'de');

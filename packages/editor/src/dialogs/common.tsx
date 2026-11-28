@@ -1,6 +1,6 @@
 // Building blocks of the dialogs: modal frame, labelled fields, multilingual fields.
 import type { LocalizedText } from '@wirewright/core';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { tr } from '../i18n.js';
 import { LineInput, showBreaks } from '../lineInput.js';
 import { useEditor, useStore } from '../store.js';
@@ -85,6 +85,57 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       <span>{label}</span>
       {children}
     </label>
+  );
+}
+
+/** A decimal number typed with a point or a comma ("0,75"); empty or invalid text gives undefined. */
+export function parseDecimal(text: string): number | undefined {
+  const t = text.trim().replace(',', '.');
+  if (t === '') return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * Text field for a decimal number. Keeps what is typed ("0", "0,", "0,7") while the
+ * value follows it, so numbers below 1 and decimal commas can be entered. With
+ * `positive`, zero and negative numbers give undefined (the schema wants > 0).
+ */
+export function DecimalInput({
+  value,
+  onValue,
+  positive,
+  ...rest
+}: { value: number | undefined; onValue: (value: number | undefined) => void; positive?: boolean } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange' | 'type'
+>) {
+  const [text, setText] = useState(value === undefined ? '' : String(value));
+  const [shown, setShown] = useState(value);
+  const emitted = useRef<{ value: number | undefined } | null>(null);
+  // Follow changes from outside (another field, a generated value), not the ones typed here.
+  if (value !== shown) {
+    setShown(value);
+    if (!emitted.current || emitted.current.value !== value) setText(value === undefined ? '' : String(value));
+  }
+  return (
+    <input
+      inputMode="decimal"
+      {...rest}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        let parsed = parseDecimal(e.target.value);
+        if (parsed === undefined && e.target.value.trim() !== '') return; // not a number (yet)
+        if (positive && parsed !== undefined && parsed <= 0) parsed = undefined;
+        emitted.current = { value: parsed };
+        onValue(parsed);
+      }}
+      onBlur={(e) => {
+        if (parseDecimal(text) === undefined && text.trim() !== '') setText(value === undefined ? '' : String(value));
+        rest.onBlur?.(e);
+      }}
+    />
   );
 }
 

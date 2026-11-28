@@ -4,6 +4,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import type { Command } from './commands/schema.js';
 import type { PlcIndex } from './plc.js';
+import { pageOrStore } from './plcStore.js';
 import type { IoChannel, PlcStation, ProjectState, SchematicPage } from './schema.js';
 import { localize } from './text.js';
 import { parseCsv, setLanguage, xmlText } from './translations.js';
@@ -186,7 +187,7 @@ export function plcTagImportCommands(state: ProjectState, changes: readonly PlcT
   for (const change of changes) byCard.set(change.cardItemId, [...(byCard.get(change.cardItemId) ?? []), change]);
   return [...byCard].map(([itemId, list]) => {
     const pageId = list[0]!.pageId;
-    const card = (state.pages[pageId] as SchematicPage).items.find((i) => i.id === itemId)!;
+    const card = (pageOrStore(state, pageId) as SchematicPage).items.find((i) => i.id === itemId)!;
     const plc = structuredClone(card.props!.plc!);
     for (const change of list) {
       const channel: IoChannel = plc.channels[change.index]!;

@@ -85,7 +85,7 @@ import { Icon } from '../icons.js';
 import { insertBreak, LineInput, readBreaks, showBreaks } from '../lineInput.js';
 import { useEditor, useStore, type Dialog, type MacroSource } from '../store.js';
 import { setUiLanguage, tr, trKeys, UI_LANGUAGES } from '../i18n.js';
-import { Field, LanguageFields, MIXED, Modal, texts, toggle, toLocalized } from './common.js';
+import { DecimalInput, Field, LanguageFields, MIXED, Modal, texts, toggle, toLocalized } from './common.js';
 import { SymbolEditorDialog } from './SymbolEditor.js';
 import { LayoutItemDialog, NewLayoutDialog, PlateFields } from './LayoutDialogs.js';
 import { CommandPalette } from './CommandPalette.js';
@@ -989,7 +989,6 @@ function CableFields({ item, cable, onChange }: { item: Item; cable: Cable | und
     onChange({ ...data, coreIdentification: identification, crossSection: result.crossSection, cores: result.cores });
   };
   const setCore = (i: number, patch: Partial<Cable['cores'][number]>) => set({ cores: data.cores.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
-  const num = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')) || undefined);
 
   return (
     <fieldset>
@@ -1011,13 +1010,13 @@ function CableFields({ item, cable, onChange }: { item: Item; cable: Cable | und
       </button>
       <div className="tag-fields">
         <Field label={tr('Cross-section (mm²)')}>
-          <input list="sg-cross-sections" value={data.crossSection ?? ''} onChange={(e) => set({ crossSection: num(e.target.value) })} />
+          <DecimalInput positive list="sg-cross-sections" value={data.crossSection} onValue={(v) => set({ crossSection: v })} />
         </Field>
         <Field label={tr('Outer Ø (mm)')}>
-          <input value={data.outerDiameterMm ?? ''} onChange={(e) => set({ outerDiameterMm: num(e.target.value) })} />
+          <DecimalInput positive value={data.outerDiameterMm} onValue={(v) => set({ outerDiameterMm: v })} />
         </Field>
         <Field label={tr('Length (m)')}>
-          <input value={data.lengthM ?? ''} onChange={(e) => set({ lengthM: num(e.target.value) })} />
+          <DecimalInput positive value={data.lengthM} onValue={(v) => set({ lengthM: v })} />
         </Field>
       </div>
       <label className="check">
@@ -1051,7 +1050,7 @@ function CableFields({ item, cable, onChange }: { item: Item; cable: Cable | und
                   <input value={core.color ?? ''} onChange={(e) => setCore(i, { color: e.target.value.toUpperCase() || undefined })} />
                 </td>
                 <td>
-                  <input list="sg-cross-sections" value={core.crossSection ?? ''} placeholder={String(data.crossSection ?? '')} onChange={(e) => setCore(i, { crossSection: num(e.target.value) })} />
+                  <DecimalInput positive list="sg-cross-sections" value={core.crossSection} placeholder={String(data.crossSection ?? '')} onValue={(v) => setCore(i, { crossSection: v })} />
                 </td>
                 <td className="derived">{wire?.number ?? (assignment ? '' : 'spare')}</td>
                 <td className="derived">{wire?.ends.join(' – ') ?? ''}</td>
@@ -1089,7 +1088,7 @@ function WireFields({ item, wire, onChange }: { item: Item; wire: Wire; onChange
           <input list="sg-wire-colors" value={wire.color ?? ''} placeholder={info?.color} onChange={(e) => set({ color: e.target.value.toUpperCase() || undefined })} />
         </Field>
         <Field label={tr('Cross-section (mm²)')}>
-          <input list="sg-cross-sections" value={wire.crossSection ?? ''} placeholder={info ? String(info.crossSection) : ''} onChange={(e) => set({ crossSection: e.target.value === '' ? undefined : Number(e.target.value.replace(',', '.')) || undefined })} />
+          <DecimalInput positive list="sg-cross-sections" value={wire.crossSection} placeholder={info ? String(info.crossSection) : ''} onValue={(v) => set({ crossSection: v })} />
         </Field>
         <Field label={tr('Cable core')}>
           <input value={wire.core ?? ''} placeholder={info?.cable?.core ?? ''} onChange={(e) => set({ core: e.target.value || undefined })} />
@@ -1941,7 +1940,7 @@ function SettingsFields({
           <input value={settings.defaultWire.color} onChange={(e) => setSettings({ ...settings, defaultWire: { ...settings.defaultWire, color: e.target.value } })} />
         </Field>
         <Field label={tr('Default cross-section (mm²)')}>
-          <input type="number" step={0.25} min={0.1} value={settings.defaultWire.crossSection} onChange={(e) => setSettings({ ...settings, defaultWire: { ...settings.defaultWire, crossSection: Number(e.target.value) || 1.5 } })} />
+          <DecimalInput positive value={settings.defaultWire.crossSection} onValue={(v) => v !== undefined && setSettings({ ...settings, defaultWire: { ...settings.defaultWire, crossSection: v } })} />
         </Field>
       </div>
     </>
@@ -2008,7 +2007,7 @@ function PotentialsEditor({ potentials, onChange: setPotentials }: { potentials:
                 <input list="sg-wire-colors" value={p.wire?.color ?? ''} onChange={(e) => setPotential(i, { wire: { ...p.wire, color: e.target.value || undefined } })} />
               </td>
               <td>
-                <input type="number" step={0.25} min={0} value={p.wire?.crossSection ?? ''} onChange={(e) => setPotential(i, { wire: { ...p.wire, crossSection: Number(e.target.value) || undefined } })} />
+                <DecimalInput positive value={p.wire?.crossSection} onValue={(v) => setPotential(i, { wire: { ...p.wire, crossSection: v } })} />
               </td>
               <td>
                 <button type="button" onClick={() => setPotentials(potentials.filter((_, j) => j !== i))}>×</button>

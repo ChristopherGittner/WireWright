@@ -31,6 +31,7 @@ describe('addresses', () => {
     expect(parseStart({ name: 'M', family: 'mitsubishi', mitsubishiSeries: 'fx' }, 'DI', 'X40')).toBe(32);
     expect(parseStart({ name: 'R', family: 'mitsubishi', mitsubishiSeries: 'iqr' }, 'DI', 'X1F')).toBe(31);
     expect(parseStart(siemens, 'DI', 'nonsense')).toBeUndefined();
+    expect(parseStart({ name: 'M', family: 'mitsubishi', mitsubishiSeries: 'fx' }, 'DI', 'X19')).toBeUndefined();
     expect(formatStart({ name: 'C', family: 'codesys' }, 'AI', 64)).toBe('%IW32');
   });
 });
