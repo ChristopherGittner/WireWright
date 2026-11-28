@@ -538,7 +538,8 @@ async function saveArchive(store: EditorStore): Promise<void> {
   try {
     const bytes = await projectArchive(doc.state, doc.library, new MapLibrary(standardLibraryContent()));
     const name = (doc.state.project.name || 'project').replace(/[^\p{L}\p{N}._-]+/gu, '_');
-    await store.host.saveFile(`${name}${ARCHIVE_EXTENSION}`, bytes, 'application/zip');
+    const path = await store.host.saveFile(`${name}${ARCHIVE_EXTENSION}`, bytes, 'application/zip');
+    if (path) store.notify(tr('Written to {path}', { path }));
   } catch (error) {
     store.notify(tr('Saving the archive failed: {error}', { error: (error as Error).message }), true);
   }

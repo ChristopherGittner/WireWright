@@ -2158,6 +2158,15 @@ function MachineDialog() {
     try {
       await store.host.saveMachineSettings(valid.data);
       setUiLanguage(valid.data.uiLanguage);
+      // The live MCP server restarts with the settings: a port in use must not go unnoticed.
+      const status = valid.data.mcp?.enabled ? await store.host.liveStatus?.() : undefined;
+      if (status && !status.running) {
+        setLive(status);
+        store.set({ machine: valid.data });
+        setTab('ai');
+        setError(tr('Settings saved, but the MCP server did not start: {error}', { error: status.error ?? '?' }));
+        return;
+      }
       store.set({ machine: valid.data, dialog: null });
       store.notify('Machine settings saved');
     } catch (e) {
@@ -2906,7 +2915,9 @@ function LibraryDialog() {
               void store.host.chooseLibraryFolder!().then(async (f) => {
                 if (!f) return;
                 setFolder(f);
-                await store.reload();
+                // Only the library changes: the open project (and its unsaved edits) stays.
+                await store.loadSharedLibrary();
+                store.set({ version: store.state.version + 1 });
                 store.notify('Library folder loaded');
               })
             }

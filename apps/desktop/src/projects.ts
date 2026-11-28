@@ -13,6 +13,8 @@ interface OpenFolder {
   watchers: FSWatcher[];
   /** Time of the editor's own last write; changes shortly after are not reported. */
   ownWriteAt: number;
+  /** Set when the watchers failed (folder deleted or moved): watching starts again after the next write. */
+  rewatch?: () => void;
 }
 
 const OWN_WRITE_GRACE_MS = 1500;
@@ -57,10 +59,15 @@ export class ProjectFolders {
     return this.get(id).storage.read(path);
   }
 
-  write(id: string, path: string, content: string): Promise<void> {
+  async write(id: string, path: string, content: string): Promise<void> {
     const folder = this.get(id);
     folder.ownWriteAt = Date.now();
-    return folder.storage.write(path, content);
+    await folder.storage.write(path, content);
+    const rewatch = folder.rewatch;
+    if (rewatch) {
+      delete folder.rewatch;
+      rewatch();
+    }
   }
 
   remove(id: string, path: string): Promise<void> {
@@ -92,7 +99,13 @@ export class ProjectFolders {
     };
     folder.watchers = [watch(folder.storage.root, listener), watch(join(folder.storage.root, 'pages'), listener)];
     // Without a handler an error (folder deleted or renamed, drive removed) crashes the main process.
-    for (const w of folder.watchers) w.on('error', () => w.close());
+    for (const w of folder.watchers) {
+      w.on('error', () => {
+        for (const other of folder.watchers) other.close();
+        folder.watchers = [];
+        folder.rewatch = () => void this.watch(id, onChange).catch(() => undefined);
+      });
+    }
   }
 
   close(id: string): void {

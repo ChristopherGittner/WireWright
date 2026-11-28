@@ -120,7 +120,13 @@ export class LiveMcpServer {
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return 403;
     if (!this.#authorized(req.headers.authorization)) return 401;
     if (req.method !== 'POST') return 405;
-    const body = await readJson(req);
+    let body: unknown;
+    try {
+      body = await readJson(req);
+    } catch (error) {
+      // The client's fault, not the server's: too large or not JSON.
+      return error instanceof TooLarge ? 413 : 400;
+    }
     return async (res) => {
       // Stateless: a fresh server and transport per request, all on the same live session.
       const mcp = createWirewrightServer({ session: this.session, library: await this.session.library() });
@@ -142,15 +148,17 @@ export class LiveMcpServer {
 }
 
 function httpText(status: number): string {
-  return { 401: 'Unauthorized: send "Authorization: Bearer <token>" (see Machine settings)', 403: 'Forbidden', 404: 'Not found: the MCP endpoint is /mcp', 405: 'Method not allowed' }[status] ?? String(status);
+  return { 401: 'Unauthorized: send "Authorization: Bearer <token>" (see Machine settings)', 403: 'Forbidden', 404: 'Not found: the MCP endpoint is /mcp', 405: 'Method not allowed', 400: 'Bad request: the body must be JSON-RPC as JSON', 413: 'Request too large (10 MB at most)' }[status] ?? String(status);
 }
+
+class TooLarge extends Error {}
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > 10 * 1024 * 1024) throw new Error('Request too large');
+    if (size > 10 * 1024 * 1024) throw new TooLarge();
     chunks.push(chunk as Buffer);
   }
   const text = Buffer.concat(chunks).toString('utf8');

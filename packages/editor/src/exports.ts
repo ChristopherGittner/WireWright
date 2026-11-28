@@ -59,8 +59,14 @@ export function exportReport(store: EditorStore, page: ReportPage, format: 'csv'
   if (!form) return;
   const rows = doc.sheets().sheets.filter((s) => s.pageId === page.id).flatMap((s) => s.rows ?? []);
   const name = `${fileBase(store)}-${page.report.kind}`;
-  if (format === 'csv') void store.host.saveFile(`${name}.csv`, reportToCsv(form, rows, store.state.language), 'text/csv');
-  else void store.host.saveFile(`${name}.xlsx`, xlsx(page.report.kind, reportTable(form, rows, store.state.language)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const saved =
+    format === 'csv'
+      ? store.host.saveFile(`${name}.csv`, reportToCsv(form, rows, store.state.language), 'text/csv')
+      : store.host.saveFile(`${name}.xlsx`, xlsx(page.report.kind, reportTable(form, rows, store.state.language)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  void saved.then(
+    (path) => path && store.notify(tr('Written to {path}', { path })),
+    (error: unknown) => store.notify(tr('Export failed: {error}', { error: (error as Error).message }), true),
+  );
 }
 
 export async function print(store: EditorStore, options: ExportOptions) {

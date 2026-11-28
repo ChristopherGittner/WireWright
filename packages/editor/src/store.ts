@@ -2,6 +2,7 @@
 // tool and view settings. Components subscribe with `useEditor(selector)`.
 import {
   CommandError,
+  projectExists,
   itemStyle,
   effectiveTag,
   loadProject,
@@ -540,7 +541,10 @@ export class EditorStore {
       project.markOwnWrite?.();
       const changes = doc.takeChanges();
       try {
-        await saveProject(project.storage, doc.state, changes);
+        // Folder deleted or moved away meanwhile: only the changed files would leave a project
+        // without project.json there. Write all of it.
+        const complete = await projectExists(project.storage).catch(() => false);
+        await saveProject(project.storage, doc.state, complete ? changes : undefined);
       } catch (error) {
         doc.restoreChanges(changes); // written again by the next save
         throw error;

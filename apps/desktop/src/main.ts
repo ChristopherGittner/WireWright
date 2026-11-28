@@ -183,7 +183,9 @@ ipcMain.handle('wirewright:saveFile', async (event, defaultName: string, content
   const dot = defaultName.lastIndexOf('.');
   const extension = dot > 0 ? defaultName.slice(dot + 1) : '*';
   const path = await saveDialog(event, defaultName, [{ name: mimeType, extensions: [extension] }]);
-  if (path) await writeFile(path, content);
+  if (!path) return null;
+  await writeFile(path, content);
+  return path;
 });
 
 interface PdfSheet {

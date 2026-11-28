@@ -55,7 +55,8 @@ export interface ProjectHost {
   /** Removes a project from the recent list (the folder stays). */
   forgetRecent?(path: string): Promise<void>;
   /** Saves a file the user downloads/exports, asking where to put it. */
-  saveFile(defaultName: string, content: string | Uint8Array, mimeType: string): Promise<void>;
+  /** Saves a file (desktop: save dialog); the path written, null when cancelled, nothing in the browser (download). */
+  saveFile(defaultName: string, content: string | Uint8Array, mimeType: string): Promise<string | null | void>;
   /** PDF export; only in the desktop app. */
   exportPdf?(defaultName: string, title: string, sheets: PdfSheet[], path?: string): Promise<void>;
   /** Lets the user choose a file to save to (desktop app); null when cancelled. */
