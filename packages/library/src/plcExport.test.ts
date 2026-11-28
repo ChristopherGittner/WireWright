@@ -1,4 +1,4 @@
-import { exportFormats, exportPlc, ProjectDocument } from '@wirewright/core';
+import { exportFormats, exportPlc, identifier, ProjectDocument, type SchematicPage } from '@wirewright/core';
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDemoProject, createStandardLibrary } from './index.js';
@@ -47,6 +47,20 @@ describe('PLC exports', () => {
     expect(gvl).toContain('\tDI2_4A1 AT %IX0.1 : BOOL; (* Störung quittieren – =FB+CAB1-4A1 DI 2 pin 5 *)');
     expect(gvl).toContain('\tDO1_4A6 AT %QX0.0 : BOOL;');
     expect(gvl.trimEnd().endsWith('END_VAR')).toBe(true);
+  });
+
+  it('names that are no IEC identifiers and comment brackets do not break the GVL; empty names get the default', () => {
+    const doc = demo('codesys');
+    const card = (doc.state.pages.p_plc as SchematicPage).items.find((i) => i.id === 'i_dicard')!;
+    const plc = structuredClone(card.props!.plc!);
+    plc.channels[0]!.name = 'Förderband -B1 läuft';
+    plc.channels[0]!.function = { de: 'Start (*Taster*)\nzweite Zeile' };
+    plc.channels[1]!.name = ' ';
+    doc.apply({ type: 'setItemProperties', pageId: 'p_plc', itemId: 'i_dicard', props: { plc } });
+    const gvl = exportPlc(doc.reportContext(), 'PLC1', 'codesys', 'de').content as string;
+    expect(gvl).toContain('\tFoerderband_B1_laeuft AT %IX0.0 : BOOL; (* Start ( *Taster* ) zweite Zeile – ');
+    expect(gvl).toContain('\tDI2_4A1 AT %IX0.1 : BOOL;');
+    expect(['9V', '_x', 'a__b', 'Ölstand', '', 'Ventil 1 auf!'].map(identifier)).toEqual(['_9V', 'x', 'a_b', 'Oelstand', 'IO', 'Ventil_1_auf']);
   });
 
   it('GX Works3 global labels with octal X/Y devices (FX)', () => {

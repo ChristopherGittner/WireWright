@@ -196,7 +196,7 @@ export function buildPlcIndex(state: ProjectState, library: Library, devices: De
         channel,
         index,
         ...(address ? { address } : {}),
-        name: channel.name ?? defaultName(device.tag.product ?? 'IO', channel),
+        name: channel.name?.trim() || defaultName(device.tag.product ?? 'IO', channel),
         functionSource: 'none',
         slaves: [],
       });

@@ -59,6 +59,23 @@ export function exportPlc(ctx: ReportContext, stationName: string, format: PlcEx
   }
 }
 
+/**
+ * A tag name as an IEC 61131-3 identifier (Codesys, GX Works3): umlauts spelled out,
+ * other characters as `_`, no double `_`, not starting with a digit. Names that are
+ * already valid stay as they are; the Issues panel warns about the others.
+ */
+export function identifier(name: string): string {
+  const spelled = name.replace(/[ÄÖÜäöüß]/g, (c) => ({ Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c]!);
+  const plain = spelled
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/_{2,}/g, '_')
+    .replace(/^_(?=[A-Za-z])|_$/g, '');
+  if (plain === '' || plain === '_') return 'IO';
+  return /^[0-9]/.test(plain) ? `_${plain}` : plain;
+}
+
 // ---------------------------------------------------------------------------
 // Siemens TIA Portal: PLC tag table for "Import" in the tag table editor
 
@@ -96,7 +113,9 @@ export function codesysGvl(ctx: ReportContext, s: PlcStation, language: string):
     if (!info.address) continue;
     const type = info.channel.dataType ?? CODESYS_TYPES[info.channel.kind];
     const note = [comment, `${card.device} ${info.channel.label ?? `${info.channel.kind} ${info.channel.channel}`} pin ${info.channel.pin}`].filter(Boolean).join(' – ');
-    lines.push(`\t${info.name} AT ${info.address} : ${type}; (* ${note.replace(/\*\)/g, '* )')} *)`);
+    // Codesys nests comments: neither (* nor *) may stay in the text.
+    const safeNote = note.replace(/[\r\n\t]+/g, ' ').replace(/\(\*/g, '( *').replace(/\*\)/g, '* )');
+    lines.push(`\t${identifier(info.name)} AT ${info.address} : ${type}; (* ${safeNote} *)`);
   }
   lines.push('END_VAR', '');
   return lines.join('\n');
@@ -116,7 +135,7 @@ export function gxWorks3Labels(ctx: ReportContext, s: PlcStation, language: stri
   if (s.family !== 'mitsubishi') throw new Error(`${s.name} is not a Mitsubishi PLC`);
   const rows = [['Label Name', 'Data Type', 'Class', 'Assign (Device/Label)', 'Initial Value', 'Constant', 'Comment']];
   for (const { info, comment } of channelsOf(ctx, s, language)) {
-    rows.push([info.name, info.channel.dataType ?? GX_TYPES[info.channel.kind], 'VAR_GLOBAL', info.address ?? '', '', '', comment]);
+    rows.push([identifier(info.name), info.channel.dataType ?? GX_TYPES[info.channel.kind], 'VAR_GLOBAL', info.address ?? '', '', '', comment]);
   }
   return '﻿' + rows.map((r) => r.map((v) => v.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n') + '\r\n';
 }
@@ -127,7 +146,8 @@ export function gxWorks3Labels(ctx: ReportContext, s: PlcStation, language: stri
 export function xlsx(sheetName: string, rows: string[][]): Uint8Array {
   // Excel refuses sheet names with []:*?/\ or longer than 31 characters.
   sheetName = sheetName.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Sheet1';
-  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Control characters are not allowed in XML: Excel would call the file damaged.
+  const esc = (t: string) => t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const col = (i: number): string => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
   const sheetRows = rows
     .map((row, r) => `<row r="${r + 1}">${row.map((v, c) => `<c r="${col(c)}${r + 1}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`)
