@@ -3410,7 +3410,7 @@ function TranslationsDialog() {
   const importFile = async (file: File) => {
     try {
       const format: TranslationFormat = file.name.toLowerCase().endsWith('.ods') ? 'ods' : 'csv';
-      const content = format === 'ods' ? new Uint8Array(await file.arrayBuffer()) : await file.text();
+      const content = new Uint8Array(await file.arrayBuffer()); // CSV: UTF-8 or Windows-1252
       const plan = planTranslationImport(readTranslationTable(content, format), entries, languages);
       if (plan.texts.length > 0) store.apply({ type: 'setTexts', texts: plan.texts }, 'import translations');
       store.notify(

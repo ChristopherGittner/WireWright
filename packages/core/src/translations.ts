@@ -143,7 +143,7 @@ export function exportTranslations(
 
 /** Reads a translation table (first sheet, first row = header) from CSV text or ODS bytes. */
 export function readTranslationTable(content: string | Uint8Array, format: TranslationFormat): string[][] {
-  if (format === 'csv') return parseCsv(typeof content === 'string' ? content : strFromU8(content));
+  if (format === 'csv') return parseCsv(typeof content === 'string' ? content : decodeText(content));
   return readOds(typeof content === 'string' ? strToU8(content) : content);
 }
 
@@ -211,11 +211,28 @@ export function tableToCsv(table: readonly string[][], delimiter = ';'): string 
   return '\ufeff' + table.map((row) => row.map(escape).join(delimiter)).join('\r\n') + '\r\n';
 }
 
-/** Parses CSV with `;`, `,` or tabs (whichever the first line uses most), quoted fields and line breaks in quotes. */
+/**
+ * Text of a CSV or text file: UTF-8 (with or without BOM, also UTF-16 with BOM), otherwise
+ * Windows-1252, as German Excel and many ERP systems write "CSV" (umlauts would be lost).
+ */
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/**
+ * Parses CSV with `;`, `,` or tabs (whichever the first lines use most: a title line
+ * above the table does not decide), quoted fields and line breaks in quotes.
+ */
 export function parseCsv(text: string): string[][] {
   const input = text.replace(/^\ufeff/, '');
-  const firstLine = input.split(/\r?\n/, 1)[0] ?? '';
-  const count = (d: string) => firstLine.split(d).length - 1;
+  const firstLines = input.split(/\r?\n/, 5);
+  const count = (d: string) => Math.max(0, ...firstLines.map((line) => line.split(d).length - 1));
   const delimiter = [';', '\t', ','].reduce((best, d) => (count(d) > count(best) ? d : best), ';');
   const rows: string[][] = [];
   let row: string[] = [];
@@ -302,12 +319,14 @@ function readOds(bytes: Uint8Array): string[][] {
   const xml = strFromU8(content);
   const table = xml.match(/<table:table\b[^>]*>([\s\S]*?)<\/table:table>/)?.[1] ?? '';
   const rows: string[][] = [];
-  for (const rowMatch of table.matchAll(/<table:table-row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-row>)/g)) {
+  for (const rowMatch of table.matchAll(/<table:table-row(?![-\w])([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-row>)/g)) {
     const repeatRows = Math.min(Number(rowMatch[1]?.match(/table:number-rows-repeated="(\d+)"/)?.[1] ?? 1), 1000);
     const row: string[] = [];
     for (const cellMatch of (rowMatch[2] ?? '').matchAll(/<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g)) {
       const repeat = Math.min(Number(cellMatch[1]?.match(/table:number-columns-repeated="(\d+)"/)?.[1] ?? 1), 1000);
-      const paragraphs = [...(cellMatch[2] ?? '').matchAll(/<text:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g)].map((p) => xmlText(p[1] ?? ''));
+      // Cell comments (office:annotation) hold paragraphs too; they are not the cell's text.
+      const cell = (cellMatch[2] ?? '').replace(/<office:annotation\b[\s\S]*?<\/office:annotation>/g, '');
+      const paragraphs = [...cell.matchAll(/<text:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g)].map((p) => xmlText(p[1] ?? ''));
       const value = paragraphs.join('\n');
       for (let i = 0; i < repeat; i++) row.push(value);
     }

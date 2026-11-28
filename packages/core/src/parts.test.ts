@@ -28,9 +28,17 @@ describe('parts database tables', () => {
 
   it('understands both number formats', () => {
     expect([parseAmount('1.234,50'), parseAmount('1,234.50'), parseAmount('12,5'), parseAmount('7 €'), parseAmount('')]).toEqual([1234.5, 1234.5, 12.5, 7, undefined]);
+    expect([parseAmount('1.234.567'), parseAmount('1,234,567'), parseAmount('1.234.567,89')]).toEqual([1234567, 1234567, 1234567.89]);
   });
 
   it('needs a part number column', () => {
     expect(() => readPartsTable('a;b\n1;2', 'de')).toThrow(/part number/);
+  });
+
+  it('reads Windows-1252 CSV (German Excel) and a title line above a comma table', () => {
+    const latin1 = new Uint8Array([...'Hersteller;Bestellnummer;W'].map((c) => c.charCodeAt(0)).concat([0xe4], [...'hrung\nABB;X1;EUR\n'].map((c) => c.charCodeAt(0))));
+    expect(readPartsTable(latin1, 'de')[0]).toMatchObject({ manufacturer: 'ABB', partNumber: 'X1', currency: 'EUR' });
+    const titled = readPartsTable('Parts list\nManufacturer,Part number,Price\nABB,X1,"1,5"\n', 'en');
+    expect(titled[0]).toMatchObject({ manufacturer: 'ABB', partNumber: 'X1', price: 1.5 });
   });
 });

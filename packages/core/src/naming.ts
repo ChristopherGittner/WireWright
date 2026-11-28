@@ -80,7 +80,8 @@ export function proposeDeviceName(options: ProposeNameOptions): string {
   };
   const isFree = (product: string) => !taken.has(formatTag({ ...context, product }));
 
-  if (naming.scheme === 'counter') {
+  // Without {counter} in the format every number gives the same name: suffixes then.
+  if (naming.scheme === 'counter' && naming.format.includes('{counter}')) {
     for (let n = 1; ; n++) {
       const name = formatDeviceName(naming.format, { ...vars, counter: n });
       if (isFree(name)) return name;

@@ -45,4 +45,10 @@ describe('proposeDeviceName', () => {
     settings.deviceNaming = { scheme: 'counter', format: '{letter}{counter}', duplicateSuffix: '.{n}' };
     expect(proposeDeviceName({ ...base, settings, taken: new Set(['=SG+10-K1', '=SG+10-K3']) })).toBe('K2');
   });
+
+  it('counter scheme without {counter} in the format falls back to the suffix instead of hanging', () => {
+    const settings = defaultSettings();
+    settings.deviceNaming = { scheme: 'counter', format: '{letter}', duplicateSuffix: '.{n}' };
+    expect(proposeDeviceName({ ...base, settings, taken: new Set(['=SG+10-K', '=SG+10-K.1']) })).toBe('K.2');
+  });
 });

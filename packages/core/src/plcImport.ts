@@ -7,7 +7,7 @@ import type { PlcIndex } from './plc.js';
 import { pageOrStore } from './plcStore.js';
 import type { IoChannel, PlcStation, ProjectState, SchematicPage } from './schema.js';
 import { localize } from './text.js';
-import { parseCsv, setLanguage, xmlText } from './translations.js';
+import { decodeText, parseCsv, setLanguage, xmlText } from './translations.js';
 
 export interface PlcTagRow {
   address: string;
@@ -20,7 +20,7 @@ export function readPlcTags(content: string | Uint8Array): PlcTagRow[] {
   if (typeof content !== 'string') {
     // Zip (xlsx) or text in bytes
     if (content[0] === 0x50 && content[1] === 0x4b) return rowsFromTable(readXlsx(content));
-    content = strFromU8(content);
+    content = decodeText(content);
   }
   // A Codesys GVL declares `name AT %address : type;` (GX Works3 tables also contain VAR_GLOBAL).
   if (/^\s*[A-Za-z_]\w*\s+AT\s+%/im.test(content)) return readGvl(content);

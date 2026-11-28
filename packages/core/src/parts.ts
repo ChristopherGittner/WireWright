@@ -5,7 +5,7 @@ import { partId } from './library.js';
 import { readXlsx } from './plcImport.js';
 import type { PartDefinition } from './schema.js';
 import { localize } from './text.js';
-import { parseCsv } from './translations.js';
+import { decodeText, parseCsv } from './translations.js';
 
 const COLUMNS = {
   manufacturer: /^(manufacturer|hersteller)$/i,
@@ -31,14 +31,23 @@ type Column = keyof typeof COLUMNS;
 export function parseAmount(text: string): number | undefined {
   const t = text.replace(/[^\d.,-]/g, '');
   if (!t) return undefined;
-  const normalized = t.includes(',') && t.includes('.') ? (t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '')) : t.replace(',', '.');
+  const repeated = (sep: string) => t.split(sep).length > 2;
+  const normalized =
+    t.includes(',') && t.includes('.')
+      ? t.lastIndexOf(',') > t.lastIndexOf('.')
+        ? t.replace(/\./g, '').replace(',', '.')
+        : t.replace(/,/g, '')
+      : // A separator that comes more than once groups thousands: 1.234.567, 1,234,567
+        repeated('.') || repeated(',')
+        ? t.replace(/[.,]/g, '')
+        : t.replace(',', '.');
   const value = Number(normalized);
   return Number.isFinite(value) ? value : undefined;
 }
 
 /** Parts from a table: CSV text or .xlsx bytes, first row with a part number column is the header. */
 export function readPartsTable(content: string | Uint8Array, language: string): PartDefinition[] {
-  const table = typeof content === 'string' ? parseCsv(content) : content[0] === 0x50 && content[1] === 0x4b ? readXlsx(content) : parseCsv(new TextDecoder().decode(content));
+  const table = typeof content === 'string' ? parseCsv(content) : content[0] === 0x50 && content[1] === 0x4b ? readXlsx(content) : parseCsv(decodeText(content));
   const headerIndex = table.findIndex((row) => row.some((c) => COLUMNS.partNumber.test(c.trim())));
   if (headerIndex < 0) throw new Error('No parts table found: a header row with a part number column is needed');
   const header = table[headerIndex]!.map((c) => c.trim());

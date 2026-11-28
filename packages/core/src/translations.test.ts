@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { SchematicPage } from './schema.js';
 import { column, documentWithPage } from './test/fixtures.js';
@@ -88,6 +89,12 @@ describe('translations', () => {
     expect(entry).toMatchObject({ key: `item:${pageId}:i_t:text`, values: { de: 'Achtung\nFremdspannung', en: '' } });
     doc.apply({ type: 'setTexts', texts: [{ key: entry.key, language: 'en', value: 'Caution\nexternal voltage' }] });
     expect((doc.state.pages[pageId] as SchematicPage).items.find((i) => i.id === 'i_t')?.props?.text).toEqual({ de: 'Achtung\nFremdspannung', en: 'Caution\nexternal voltage' });
+  });
+
+  it('ODS: cell comments are not part of the text; Windows-1252 CSV keeps umlauts', () => {
+    const content = `<office:document-content><office:body><office:spreadsheet><table:table table:name="T"><table:table-row><table:table-cell><text:p>de</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><office:annotation><text:p>Kommentar</text:p></office:annotation><text:p>Schütz</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>`;
+    expect(readTranslationTable(zipSync({ 'content.xml': strToU8(content) }), 'ods')).toEqual([['de'], ['Schütz']]);
+    expect(readTranslationTable(new Uint8Array([0x64, 0x65, 0x0a, 0x53, 0x63, 0x68, 0xfc, 0x74, 0x7a]), 'csv')).toEqual([['de'], ['Schütz']]);
   });
 
   it('parses CSV with commas, quotes and line breaks', () => {
