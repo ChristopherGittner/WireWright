@@ -180,7 +180,8 @@ async function saveDialog(event: IpcMainInvokeEvent, defaultName: string, filter
 }
 
 ipcMain.handle('wirewright:saveFile', async (event, defaultName: string, content: string | Uint8Array, mimeType: string) => {
-  const extension = defaultName.split('.').pop() ?? '*';
+  const dot = defaultName.lastIndexOf('.');
+  const extension = dot > 0 ? defaultName.slice(dot + 1) : '*';
   const path = await saveDialog(event, defaultName, [{ name: mimeType, extensions: [extension] }]);
   if (path) await writeFile(path, content);
 });
