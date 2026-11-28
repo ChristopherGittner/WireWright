@@ -13,9 +13,9 @@ export const FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 export function sceneToSvg(scene: Scene, options: SvgOptions = {}): string {
   const background = options.background ?? '#ffffff';
   const parts = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.width}mm" height="${scene.height}mm" viewBox="0 0 ${scene.width} ${scene.height}" font-family="${FONT_FAMILY}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.width}mm" height="${scene.height}mm" viewBox="0 0 ${scene.width} ${scene.height}" font-family="${escapeXml(FONT_FAMILY)}">`,
   ];
-  if (background !== 'none') parts.push(`<rect width="${scene.width}" height="${scene.height}" fill="${background}"/>`);
+  if (background !== 'none') parts.push(`<rect width="${scene.width}" height="${scene.height}" fill="${escapeXml(background)}"/>`);
   for (const e of scene.elements) parts.push(elementToSvg(e, options.metadata ?? true));
   parts.push('</svg>');
   return parts.join('\n');
@@ -40,7 +40,7 @@ export function elementToSvg(e: SceneElement, metadata = true): string {
       const anchor = { left: 'start', center: 'middle', right: 'end' }[e.align];
       const weight = e.bold ? ' font-weight="bold"' : '';
       const turn = e.angle ? ` transform="rotate(${-e.angle} ${n(e.x)} ${n(e.y)})"` : '';
-      return `<text x="${n(e.x)}" y="${n(e.y)}" font-size="${n(e.size)}" fill="${e.color}" text-anchor="${anchor}"${weight}${turn}${data}>${escapeXml(e.text)}</text>`;
+      return `<text x="${n(e.x)}" y="${n(e.y)}" font-size="${n(e.size)}" fill="${escapeXml(e.color)}" text-anchor="${anchor}"${weight}${turn}${data}>${escapeXml(e.text)}</text>`;
     }
   }
 }
@@ -64,19 +64,19 @@ export function arcPath(cx: number, cy: number, r: number, start: number, end: n
 function stroke(s: Stroke | undefined): string {
   if (!s) return '';
   const dash = s.dash ? ` stroke-dasharray="${s.dash.map(n).join(' ')}"` : '';
-  return ` stroke="${s.color}" stroke-width="${n(s.width)}" stroke-linecap="round"${dash}`;
+  return ` stroke="${escapeXml(s.color)}" stroke-width="${n(s.width)}" stroke-linecap="round"${dash}`;
 }
 
 function paint(s: Stroke | undefined, fill: string | undefined): string {
-  return `${stroke(s)} fill="${fill ?? 'none'}"`;
+  return `${stroke(s)} fill="${escapeXml(fill ?? 'none')}"`;
 }
 
 function metaAttributes(meta: ElementMeta | undefined): string {
   if (!meta) return '';
-  let out = ` data-role="${meta.role}"`;
-  if (meta.itemId) out += ` data-item="${meta.itemId}"`;
+  let out = ` data-role="${escapeXml(meta.role)}"`;
+  if (meta.itemId) out += ` data-item="${escapeXml(meta.itemId)}"`;
   if (meta.field) out += ` data-field="${escapeXml(meta.field)}"`;
-  if (meta.target) out += ` data-target-page="${meta.target.pageId}" data-target-item="${meta.target.itemId}"`;
+  if (meta.target) out += ` data-target-page="${escapeXml(meta.target.pageId)}" data-target-item="${escapeXml(meta.target.itemId)}"`;
   return out;
 }
 
@@ -85,5 +85,6 @@ function n(value: number): string {
 }
 
 export function escapeXml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

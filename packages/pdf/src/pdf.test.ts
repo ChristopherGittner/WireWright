@@ -40,4 +40,34 @@ describe('PDF export', () => {
     ]);
     expect(Buffer.from(bytes).toString('latin1').startsWith('%PDF-')).toBe(true);
   });
+
+  const textScene = (text: string, dash?: number[]) => [
+    {
+      destination: 'a',
+      title: 'A',
+      scene: {
+        width: 100,
+        height: 50,
+        elements: [
+          { kind: 'text' as const, x: 5, y: 20, text, size: 3, color: '#000', align: 'left' as const },
+          { kind: 'line' as const, x1: 0, y1: 0, x2: 10, y2: 10, stroke: { color: '#000', width: 0.25, ...(dash ? { dash } : {}) } },
+        ],
+      },
+    },
+  ];
+
+  it('embeds a Unicode font so non-WinAnsi text survives', async () => {
+    const bytes = await scenesToPdf(textScene('10 kΩ ±5% ≤ 24 V Ø8 € Привет αβγ'));
+    const text = Buffer.from(bytes).toString('latin1');
+    expect(text).toContain('/FontFile2');
+    expect(text).toContain('LiberationSans');
+    expect(text).not.toContain('/BaseFont /Helvetica');
+  });
+
+  it('writes the complete dash pattern', async () => {
+    const dashed = Buffer.from(await scenesToPdf(textScene('x', [4, 1, 0.6, 1]), { compress: false })).toString('latin1');
+    expect(dashed).toContain('[4 1 0.6 1] 0 d');
+    const plain = Buffer.from(await scenesToPdf(textScene('x'), { compress: false })).toString('latin1');
+    expect(plain).toContain('[] 0 d');
+  });
 });

@@ -2,9 +2,52 @@
 // clickable links to the target page, and every page gets a bookmark.
 import { localize } from '@wirewright/core';
 import { arcPath, renderSheet, type RenderContext, type RenderOptions, type Scene, type SceneElement, type Stroke } from '@wirewright/render';
+import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 
 const POINTS_PER_MM = 72 / 25.4;
+
+// Liberation Sans (SIL OFL 1.1, metric compatible with Arial/Helvetica) is
+// embedded so that Unicode text (Ω, ±, ≤, Ø, €, Greek, Cyrillic, ...) renders.
+// The fonts live in packages/pdf/fonts, next to src/ and dist/.
+const FONT_REGULAR = 'Wirewright-Regular';
+const FONT_BOLD = 'Wirewright-Bold';
+let fontData: { regular: Buffer; bold: Buffer } | null | undefined;
+
+function loadFonts(): { regular: Buffer; bold: Buffer } | null {
+  if (fontData === undefined) {
+    try {
+      fontData = {
+        regular: readFileSync(new URL('../fonts/LiberationSans-Regular.ttf', import.meta.url)),
+        bold: readFileSync(new URL('../fonts/LiberationSans-Bold.ttf', import.meta.url)),
+      };
+    } catch {
+      fontData = null;
+    }
+  }
+  return fontData;
+}
+
+/** Registers the embedded fonts; returns false if they are unavailable or broken (Helvetica fallback). */
+function registerFonts(doc: Doc): boolean {
+  const fonts = loadFonts();
+  if (!fonts) return false;
+  try {
+    doc.registerFont(FONT_REGULAR, fonts.regular);
+    doc.registerFont(FONT_BOLD, fonts.bold);
+    doc.font(FONT_REGULAR).font(FONT_BOLD);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const fontsOf = new WeakMap<object, boolean>();
+
+function fontName(doc: Doc, bold: boolean | undefined): string {
+  if (fontsOf.get(doc)) return bold ? FONT_BOLD : FONT_REGULAR;
+  return bold ? 'Helvetica-Bold' : 'Helvetica';
+}
 
 export interface PdfPage {
   scene: Scene;
@@ -16,6 +59,8 @@ export interface PdfPage {
 
 export interface PdfOptions {
   title?: string;
+  /** Compress content streams (default true; disable for debugging/tests). */
+  compress?: boolean;
   author?: string;
   /** Destination name for a cross-reference target page, if it is part of the PDF. */
   resolve?: (target: { pageId: string; itemId: string }) => string | undefined;
@@ -50,8 +95,10 @@ export function scenesToPdf(pages: readonly PdfPage[], options: PdfOptions = {})
   const doc = new PDFDocument({
     autoFirstPage: false,
     margin: 0,
+    compress: options.compress ?? true,
     info: { Title: options.title ?? 'Wirewright', Author: options.author ?? '', Creator: 'Wirewright' },
   });
+  fontsOf.set(doc, registerFonts(doc));
   const chunks: Buffer[] = [];
   const done = new Promise<Uint8Array>((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -102,7 +149,7 @@ function drawElement(doc: Doc, e: SceneElement): void {
       doc.path(arcPath(e.cx, e.cy, e.r, e.start, e.end));
       return paint(doc, e.stroke, undefined);
     case 'text': {
-      doc.font(e.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(e.size).fillColor(e.color);
+      doc.font(fontName(doc, e.bold)).fontSize(e.size).fillColor(e.color);
       if (e.angle) doc.save().rotate(-e.angle, { origin: [e.x, e.y] });
       doc.text(e.text, textLeft(doc, e), e.y, { lineBreak: false, baseline: 'alphabetic' });
       if (e.angle) doc.restore();
@@ -120,8 +167,13 @@ function textLeft(doc: Doc, e: Extract<SceneElement, { kind: 'text' }>): number 
 function paint(doc: Doc, stroke: Stroke | undefined, fill: string | undefined): void {
   if (stroke) {
     doc.lineWidth(stroke.width).strokeColor(stroke.color).lineCap('round');
-    if (stroke.dash && stroke.dash.length > 0) doc.dash(stroke.dash[0]!, { space: stroke.dash[1] ?? stroke.dash[0]! });
-    else doc.undash();
+    const dash = stroke.dash?.filter((d) => Number.isFinite(d) && d >= 0);
+    if (dash && dash.length > 0 && dash.some((d) => d > 0)) {
+      // pdfkit's doc.dash() only takes length + space; write the full pattern.
+      // An odd-length pattern is repeated so on/off phases stay unambiguous.
+      const pattern = dash.length % 2 ? [...dash, ...dash] : dash;
+      doc.addContent(`[${pattern.join(' ')}] 0 d`);
+    } else doc.undash();
   }
   if (stroke && fill) doc.fillColor(fill).fillAndStroke();
   else if (fill) doc.fillColor(fill).fill();
@@ -129,7 +181,7 @@ function paint(doc: Doc, stroke: Stroke | undefined, fill: string | undefined): 
 }
 
 function link(doc: Doc, e: Extract<SceneElement, { kind: 'text' }>, destination: string): void {
-  doc.font(e.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(e.size);
+  doc.font(fontName(doc, e.bold)).fontSize(e.size);
   const width = doc.widthOfString(e.text);
   doc.goTo(textLeft(doc, e), e.y - e.size * 0.8, width, e.size, destination);
 }
