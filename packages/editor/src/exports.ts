@@ -1,5 +1,5 @@
 // Exports: PDF (desktop), SVG (browser), print and report CSV, for chosen pages.
-import { localize, reportForm, reportToCsv, type ReportPage } from '@wirewright/core';
+import { localize, reportForm, reportTable, reportToCsv, xlsx, type ReportPage } from '@wirewright/core';
 import { renderContext, renderSheet, sceneToSvg } from '@wirewright/render';
 import type { EditorStore } from './store.js';
 import { tr } from './i18n.js';
@@ -49,12 +49,18 @@ export function exportSvg(store: EditorStore, options: ExportOptions) {
   }
 }
 
-export function exportCsv(store: EditorStore, page: ReportPage) {
+/**
+ * The report's rows as CSV or as an Excel workbook. In .xlsx every cell is text, so
+ * Excel keeps tags like -K1 or =FB+CAB1 instead of reading them as formulas.
+ */
+export function exportReport(store: EditorStore, page: ReportPage, format: 'csv' | 'xlsx') {
   const doc = store.state.doc!;
   const form = reportForm(page, store.library);
   if (!form) return;
   const rows = doc.sheets().sheets.filter((s) => s.pageId === page.id).flatMap((s) => s.rows ?? []);
-  void store.host.saveFile(`${fileBase(store)}-${page.report.kind}.csv`, reportToCsv(form, rows, store.state.language), 'text/csv');
+  const name = `${fileBase(store)}-${page.report.kind}`;
+  if (format === 'csv') void store.host.saveFile(`${name}.csv`, reportToCsv(form, rows, store.state.language), 'text/csv');
+  else void store.host.saveFile(`${name}.xlsx`, xlsx(page.report.kind, reportTable(form, rows, store.state.language)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 
 export async function print(store: EditorStore, options: ExportOptions) {

@@ -125,6 +125,8 @@ export function gxWorks3Labels(ctx: ReportContext, s: PlcStation, language: stri
 // Minimal .xlsx writer (one sheet, inline strings)
 
 export function xlsx(sheetName: string, rows: string[][]): Uint8Array {
+  // Excel refuses sheet names with []:*?/\ or longer than 31 characters.
+  sheetName = sheetName.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Sheet1';
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const col = (i: number): string => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
   const sheetRows = rows

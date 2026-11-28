@@ -234,6 +234,7 @@ export const de: Record<string, string> = {
   "Export as PDF (pages, black and white, location)": "Als PDF exportieren (Seiten, schwarz-weiß, Speicherort)",
   "Export pages as SVG": "Seiten als SVG exportieren",
   "Export this report as CSV": "Diese Auswertung als CSV exportieren",
+  "Export this report as Excel workbook (.xlsx)": "Diese Auswertung als Excel-Arbeitsmappe (.xlsx) exportieren",
   "Export…": "Exportieren…",
   "External": "Extern",
   "FX / iQ-F (octal)": "FX / iQ-F (oktal)",

@@ -39,6 +39,7 @@ import toolLinksSvg from '@material-symbols/svg-400/outlined/add_link.svg?raw';
 import pdfSvg from '@material-symbols/svg-400/outlined/picture_as_pdf.svg?raw';
 import svgSvg from '@material-symbols/svg-400/outlined/image.svg?raw';
 import csvSvg from '@material-symbols/svg-400/outlined/csv.svg?raw';
+import xlsxSvg from '@material-symbols/svg-400/outlined/table_view.svg?raw';
 import printSvg from '@material-symbols/svg-400/outlined/print.svg?raw';
 import monochromeSvg from '@material-symbols/svg-400/outlined/contrast.svg?raw';
 import shortcutsSvg from '@material-symbols/svg-400/outlined/keyboard.svg?raw';
@@ -115,6 +116,7 @@ const ICONS = {
   pdf: material(pdfSvg),
   svg: material(svgSvg),
   csv: material(csvSvg),
+  xlsx: material(xlsxSvg),
   print: material(printSvg),
   monochrome: material(monochromeSvg),
   shortcuts: material(shortcutsSvg),

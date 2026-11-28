@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Canvas } from './canvas/Canvas.js';
 import { Dialogs } from './dialogs/Dialogs.js';
 import { usePaletteAction } from './dialogs/CommandPalette.js';
-import { exportCsv } from './exports.js';
+import { exportReport } from './exports.js';
 import { Icon, type IconName } from './icons.js';
 import { PanelWindow } from './panelWindow.js';
 import { defaultField } from './editing.js';
@@ -342,7 +342,8 @@ function Toolbar({ tabs }: { tabs: TabState }) {
         ) : (
           <ToolButton icon="svg" label={tr('Export pages as SVG')} onClick={() => store.set({ dialog: { kind: 'export', mode: 'svg' } })} />
         )}
-        <ToolButton icon="csv" label={tr('Export this report as CSV')} disabled={page?.type !== 'report'} onClick={() => page?.type === 'report' && exportCsv(store, page)} />
+        <ToolButton icon="csv" label={tr('Export this report as CSV')} disabled={page?.type !== 'report'} onClick={() => page?.type === 'report' && exportReport(store, page, 'csv')} />
+        <ToolButton icon="xlsx" label={tr('Export this report as Excel workbook (.xlsx)')} disabled={page?.type !== 'report'} onClick={() => page?.type === 'report' && exportReport(store, page, 'xlsx')} />
         {host.print && <ToolButton icon="print" label={tr('Print (pages, black and white)')} onClick={() => store.set({ dialog: { kind: 'export', mode: 'print' } })} />}
       </ToolSection>
       <ToolSection label={tr('Panels')}>

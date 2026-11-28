@@ -448,11 +448,12 @@ export function plcIoRows(ctx: ReportContext, station?: string): ReportRow[] {
 /** A report as CSV: header from the form's column titles, `;` separated, with a BOM so Excel reads UTF-8. */
 export function reportToCsv(form: FormDefinition, rows: readonly ReportRow[], language: string, delimiter = ';'): string {
   const escape = (value: string) => (/["\r\n]/.test(value) || value.includes(delimiter) ? `"${value.replace(/"/g, '""')}"` : value);
-  const lines = [
-    form.columns.map((c) => escape(localize(c.title as LocalizedText, language, ['en']))).join(delimiter),
-    ...rows.map((row) => form.columns.map((c) => escape(row[c.key] ?? '')).join(delimiter)),
-  ];
-  return '﻿' + lines.join('\r\n') + '\r\n';
+  return '\ufeff' + reportTable(form, rows, language).map((line) => line.map(escape).join(delimiter)).join('\r\n') + '\r\n';
+}
+
+/** A report as a table of texts: the header row (column titles) and one row per report row. */
+export function reportTable(form: FormDefinition, rows: readonly ReportRow[], language: string): string[][] {
+  return [form.columns.map((c) => localize(c.title as LocalizedText, language, ['en'])), ...rows.map((row) => form.columns.map((c) => row[c.key] ?? ''))];
 }
 
 /** Compares strings with numbers in numeric order: `-K2` before `-K10`. */

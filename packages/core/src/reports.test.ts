@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { reportRows, reportToCsv, naturalCompare } from './reports.js';
+import { xlsx } from './plcExport.js';
+import { readXlsx } from './plcImport.js';
+import { reportRows, reportTable, reportToCsv, naturalCompare } from './reports.js';
 import { column, documentWithPage, library } from './test/fixtures.js';
 
 describe('sheets', () => {
@@ -92,6 +94,13 @@ describe('report rows', () => {
       { a: '2', b: 'with ; and "quotes"' },
     ], 'de');
     expect(csv).toBe('﻿Menge;Text\r\n2;"with ; and ""quotes"""\r\n');
+  });
+
+  it('as a table for .xlsx: tags stay texts; sheet names Excel refuses are cleaned', () => {
+    const form = { id: 'f', name: 'f', columns: [{ key: 'tag', title: { de: 'BMK', en: 'Tag' }, width: 1 }], rowsPerSheet: 10 };
+    const table = reportTable(form as never, [{ tag: '-K1' }, { tag: '=FB+CAB1-X1:3' }], 'en');
+    expect(table).toEqual([['Tag'], ['-K1'], ['=FB+CAB1-X1:3']]);
+    expect(readXlsx(xlsx('a/b: [very long sheet name over 31]', table))).toEqual(table);
   });
 
   it('natural order', () => {
