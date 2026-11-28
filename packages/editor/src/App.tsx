@@ -273,7 +273,7 @@ function Toolbar({ tabs }: { tabs: TabState }) {
     <header className="toolbar">
       <span className="logo">
         <img src="./favicon.svg" alt="" width={22} height={22} />
-        {tr('Wirewright')}
+        <span className="logo-text">{tr('Wirewright')}</span>
       </span>
       <span className="project-name" title={project?.name}>
         {doc.state.project.name}

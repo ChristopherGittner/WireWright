@@ -144,6 +144,26 @@ select {
   color: #34414e;
 }
 
+/* Laptop screens (1366, 1440 px): the toolbar stays one row instead of wrapping into two. */
+@media (max-width: 1560px) {
+  .toolbar .logo-text {
+    display: none;
+  }
+  .toolbar .project-name {
+    max-width: 140px;
+    margin: 0 4px 0 8px;
+  }
+  .tool-section {
+    padding: 0 3px;
+  }
+  .toolbar .tool {
+    width: 27px;
+  }
+  .tool-buttons {
+    gap: 1px;
+  }
+}
+
 .toolbar .tool:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--border);
