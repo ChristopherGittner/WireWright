@@ -132,7 +132,8 @@ export function DecimalInput({
         onValue(parsed);
       }}
       onBlur={(e) => {
-        if (parseDecimal(text) === undefined && text.trim() !== '') setText(value === undefined ? '' : String(value));
+        // Text the value did not take (letters, 0 for a positive number, out of range): show the value.
+        if (parseDecimal(text) !== value) setText(value === undefined ? '' : String(value));
         rest.onBlur?.(e);
       }}
     />

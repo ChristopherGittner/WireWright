@@ -9,6 +9,7 @@ import { Icon } from '../icons.js';
 import { useEditor, useStore } from '../store.js';
 import { bandHits, elementBounds, isCrossing, pad, union, type Box } from './bounds.js';
 import { SceneGraphics, SceneTexts } from './SceneView.js';
+import { DecimalInput } from '../dialogs/common.js';
 
 /** Snap of positions and lengths on the plate (real mm). */
 const SNAP = 5;
@@ -398,7 +399,7 @@ export function LayoutCanvas({ pageId }: { pageId: string }) {
         </button>
         {tool.kind === 'duct' && (
           <label title={tr('Width of new wire ducts (mm)')}>
-            <input type="number" min={10} step={5} value={ductWidth} onChange={(e) => setDuctWidth(Math.max(10, Number(e.target.value) || 60))} /> mm
+            <DecimalInput value={ductWidth} onValue={(v) => v !== undefined && v >= 10 && setDuctWidth(v)} /> mm
           </label>
         )}
         <span className="hint">{tr('R turns, Del deletes, double-click edits')}</span>
