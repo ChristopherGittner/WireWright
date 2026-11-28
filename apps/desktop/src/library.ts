@@ -22,8 +22,10 @@ import { join } from 'node:path';
  * Reads all `.json` files in the folder and its direct subfolders. A file is
  * one device definition (it has `functions`), one macro (it has `items`) or
  * library content (`{ devices, macros, symbols, templates, frames, forms }`).
+ * A broken file is left out and named in `problems`; the others still load
+ * (one bad file in a shared folder must not take everyone's library away).
  */
-export async function loadLibraryFolder(folder: string): Promise<LibraryContent> {
+export async function loadLibraryFolder(folder: string): Promise<LibraryContent & { problems?: string[] }> {
   const files: string[] = [];
   for (const entry of await readdir(folder, { withFileTypes: true })) {
     if (entry.isFile() && entry.name.endsWith('.json')) files.push(join(folder, entry.name));
@@ -42,12 +44,14 @@ export async function loadLibraryFolder(folder: string): Promise<LibraryContent>
     macros: [] as NonNullable<LibraryContent['macros']>[number][],
     parts: [] as NonNullable<LibraryContent['parts']>[number][],
   };
+  const problems: string[] = [];
   for (const file of files.sort()) {
     let raw: unknown;
     try {
       raw = JSON.parse(await readFile(file, 'utf8'));
     } catch (error) {
-      throw new Error(`${file}: invalid JSON (${(error as Error).message})`, { cause: error });
+      problems.push(`${file}: invalid JSON (${(error as Error).message})`);
+      continue;
     }
     const isDevice = typeof raw === 'object' && raw !== null && 'functions' in raw;
     const isMacro = typeof raw === 'object' && raw !== null && 'items' in raw;
@@ -56,7 +60,8 @@ export async function loadLibraryFolder(folder: string): Promise<LibraryContent>
     try {
       content = parseLibraryContent(isDevice ? { devices: [raw] } : isMacro ? { macros: [raw] } : isPart ? { parts: [raw] } : raw);
     } catch (error) {
-      throw new Error(`${file}: ${(error as Error).message}`, { cause: error });
+      problems.push(`${file}: ${(error as Error).message}`);
+      continue;
     }
     merged.devices.push(...(content.devices ?? []));
     merged.symbols.push(...(content.symbols ?? []));
@@ -66,7 +71,7 @@ export async function loadLibraryFolder(folder: string): Promise<LibraryContent>
     merged.macros.push(...(content.macros ?? []));
     merged.parts.push(...(content.parts ?? []));
   }
-  return merged;
+  return problems.length > 0 ? { ...merged, problems } : merged;
 }
 
 /** A definition saved to the shared library folder. */

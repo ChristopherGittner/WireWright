@@ -49,10 +49,15 @@ describe('shared library folder', () => {
     expect((await loadLibraryFolder(folder)).parts).toEqual([{ id: 'Finder:40.52', manufacturer: 'Finder', partNumber: '40.52', price: 12.5, currency: 'EUR' }]);
   });
 
-  it('names the file that is broken', async () => {
+  it('leaves a broken file out, names it and loads the others', async () => {
+    await saveLibraryEntry(folder, { id: 'Finder:40.52', manufacturer: 'Finder', partNumber: '40.52' });
     await writeFile(join(folder, 'broken.json'), '{ nope');
-    await expect(loadLibraryFolder(folder)).rejects.toThrow(/broken\.json: invalid JSON/);
+    let content = await loadLibraryFolder(folder);
+    expect(content.problems?.[0]).toMatch(/broken\.json: invalid JSON/);
+    expect(content.parts).toHaveLength(1);
     await writeFile(join(folder, 'broken.json'), JSON.stringify({ id: 'x', functions: [] }));
-    await expect(loadLibraryFolder(folder)).rejects.toThrow(/broken\.json/);
+    content = await loadLibraryFolder(folder);
+    expect(content.problems?.[0]).toMatch(/broken\.json/);
+    expect(content.parts).toHaveLength(1);
   });
 });

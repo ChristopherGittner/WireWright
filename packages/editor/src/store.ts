@@ -243,7 +243,12 @@ export class EditorStore {
   async loadSharedLibrary(): Promise<void> {
     let shared: LibraryContent | null = null;
     try {
-      shared = (await this.host.loadSharedLibrary?.()) ?? null;
+      const loaded: (LibraryContent & { problems?: string[] }) | null = (await this.host.loadSharedLibrary?.()) ?? null;
+      if (loaded?.problems?.length) {
+        const { problems, ...content } = loaded;
+        this.notify(tr('Shared library: {error}', { error: problems.join('; ') }), true);
+        shared = content;
+      } else shared = loaded;
     } catch (error) {
       this.notify(tr('Shared library: {error}', { error: (error as Error).message }), true);
     }
