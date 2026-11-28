@@ -147,6 +147,7 @@ export function xlsx(sheetName: string, rows: string[][]): Uint8Array {
   // Excel refuses sheet names with []:*?/\ or longer than 31 characters.
   sheetName = sheetName.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Sheet1';
   // Control characters are not allowed in XML: Excel would call the file damaged.
+  // eslint-disable-next-line no-control-regex
   const esc = (t: string) => t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const col = (i: number): string => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
   const sheetRows = rows
