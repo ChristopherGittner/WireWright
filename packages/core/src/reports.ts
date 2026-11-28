@@ -8,12 +8,12 @@ import type { CrossReferences } from './crossrefs.js';
 import { channelLabel, defaultDataType, type PlcIndex } from './plc.js';
 import type { CableIndex, WireIndex } from './cables.js';
 import type { TerminalIndex } from './terminals.js';
-import type { DeviceIndex } from './devices.js';
+import type { Device, DeviceIndex } from './devices.js';
 import { issueMessage, type Issue } from './issues.js';
 import { findPart, type Library } from './library.js';
 import { mountingPlateRows } from './layout.js';
 import { formatReference, pageFullName, pagePosition } from './references.js';
-import type { FormDefinition, Item, LocalizedText, Page, ProjectState, ReportKind, ReportPage, SchematicPage } from './schema.js';
+import type { FormDefinition, Item, LocalizedText, Page, Part, ProjectState, ReportKind, ReportPage, SchematicPage } from './schema.js';
 import { localize } from './text.js';
 import { usedStructureCodes } from './naming.js';
 
@@ -250,7 +250,7 @@ function deviceIndexRows(ctx: ReportContext): ReportRow[] {
     rows.push({
       tag: device.key,
       functionText: localize(main?.props?.functionText, settings.displayLanguage, settings.languages),
-      part: (main?.props?.parts ?? []).map((p) => `${p.manufacturer} ${p.partNumber}`.trim()).join(', '),
+      part: [...new Set(deviceParts(device, items).map((p) => `${p.manufacturer} ${p.partNumber}`.trim()))].join(', '),
       // Main function first; references relative to the device's own structure.
       functions: [...device.functions]
         .sort((a, b) => Number(b.role === 'main') - Number(a.role === 'main'))
@@ -260,10 +260,21 @@ function deviceIndexRows(ctx: ReportContext): ReportRow[] {
           const name = f.role === 'main' ? undefined : FUNCTION_NAMES[f.function];
           return name ? `${name} ${ref}` : ref;
         })
+        // A terminal strip has one function per terminal, often several on one spot: each reference once.
+        .filter((ref, i, all) => all.indexOf(ref) === i)
         .join(', '),
     });
   }
   return rows;
+}
+
+/**
+ * The parts of a device: those of its main function (which carries the device data); a device
+ * without one (a terminal strip: one function per terminal) has the parts of all its functions.
+ */
+function deviceParts(device: Device, items: ReturnType<typeof itemIndex>): Part[] {
+  const functions = device.main ? [device.main] : device.functions;
+  return functions.flatMap((f) => items.get(f.itemId)?.item.props?.parts ?? []);
 }
 
 function bomRows(ctx: ReportContext): ReportRow[] {
@@ -271,12 +282,13 @@ function bomRows(ctx: ReportContext): ReportRow[] {
   const items = itemIndex(state);
   const lines = new Map<string, { manufacturer: string; partNumber: string; quantity: number; devices: string[] }>();
   for (const device of devices.devices.values()) {
-    const main = device.main ? items.get(device.main.itemId)?.item : undefined;
-    for (const part of main?.props?.parts ?? []) {
-      const key = `${part.manufacturer}\u0000${part.partNumber}`;
-      const line = lines.get(key) ?? { manufacturer: part.manufacturer, partNumber: part.partNumber, quantity: 0, devices: [] };
+    for (const part of deviceParts(device, items)) {
+      // One line per part: the parts database entry, else the part number ignoring case and spaces.
+      const known = findPart(ctx.library, part.manufacturer, part.partNumber);
+      const key = known ? `db\u0000${known.id}` : `${part.manufacturer.trim().toLowerCase()}\u0000${part.partNumber.trim().toLowerCase()}`;
+      const line = lines.get(key) ?? { manufacturer: known?.manufacturer ?? part.manufacturer.trim(), partNumber: known?.partNumber ?? part.partNumber.trim(), quantity: 0, devices: [] };
       line.quantity += part.quantity;
-      line.devices.push(device.key);
+      if (!line.devices.includes(device.key)) line.devices.push(device.key);
       lines.set(key, line);
     }
   }
@@ -365,7 +377,7 @@ function wireRows(ctx: ReportContext): ReportRow[] {
       from: w.ends[0] ?? '',
       to: w.ends.slice(1).join(', '),
       color: w.color,
-      crossSection: formatCrossSection(w.crossSection),
+      crossSection: formatCrossSection(w.crossSection, ctx.state.project.settings.displayLanguage),
       potential: w.potential ?? '',
       cable: w.cable ? `${w.cable.device}:${w.cable.core}` : '',
     }));
@@ -381,7 +393,7 @@ function cableOverviewRows(ctx: ReportContext): ReportRow[] {
         cable: c.device,
         type: c.cable.type ?? '',
         cores: `${c.assignments.length}/${c.cable.cores.length}`,
-        crossSection: c.cable.crossSection !== undefined ? formatCrossSection(c.cable.crossSection) : '',
+        crossSection: c.cable.crossSection !== undefined ? formatCrossSection(c.cable.crossSection, ctx.state.project.settings.displayLanguage) : '',
         route: locations.map((l) => `+${l}`).join(' – '),
         length: c.cable.lengthM !== undefined ? `${c.cable.lengthM} m` : '',
       };
@@ -398,9 +410,9 @@ function cableDiagramRows(ctx: ReportContext): ReportRow[] {
         cable: c.device,
         core: core.number ?? core.id,
         color: core.color ?? '',
-        crossSection: formatCrossSection(core.crossSection ?? c.cable.crossSection ?? 0),
+        crossSection: formatCrossSection(core.crossSection ?? c.cable.crossSection ?? 0, ctx.state.project.settings.displayLanguage),
         from: wire?.ends[0] ?? '',
-        to: wire?.ends.slice(1).join(', ') ?? (assignment ? '' : 'spare'),
+        to: wire?.ends.slice(1).join(', ') ?? (assignment ? '' : localize({ de: 'Reserve', en: 'spare' }, ctx.state.project.settings.displayLanguage, ['en'])),
         wire: wire?.number ?? '',
       });
     }
@@ -408,8 +420,9 @@ function cableDiagramRows(ctx: ReportContext): ReportRow[] {
   return rows;
 }
 
-function formatCrossSection(value: number): string {
-  return value > 0 ? `${String(value).replace('.', ',')} mm²` : '';
+/** `1,5 mm²` in German, `1.5 mm²` in English: the decimal mark of the display language. */
+function formatCrossSection(value: number, language: string): string {
+  return value > 0 ? `${new Intl.NumberFormat(language, { maximumFractionDigits: 3, useGrouping: false }).format(value)} mm²` : '';
 }
 
 /** All I/O channels, per PLC (optionally one PLC), in slot and channel order. */

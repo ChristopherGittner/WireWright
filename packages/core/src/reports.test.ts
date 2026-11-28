@@ -55,6 +55,22 @@ describe('report rows', () => {
     ]);
   });
 
+  it('bill of materials: parts of terminals count; spellings of one part make one line; a device once', () => {
+    const doc = project();
+    const { pageId } = { pageId: doc.state.project.pages[0]! };
+    doc.apply([
+      { type: 'setItemProperties', pageId, itemId: 'i_x', props: { parts: [{ manufacturer: 'Weidmüller', partNumber: 'WDU 2.5', quantity: 1 }] } },
+      { type: 'placeSymbol', pageId, symbol: 'terminal', x: column(5), y: 40, tag: { product: 'X1' }, props: { terminal: '2', parts: [{ manufacturer: 'weidmüller', partNumber: 'WDU 2.5 ', quantity: 1 }] } },
+      { type: 'setItemProperties', pageId, itemId: 'i_k2', props: { parts: [{ manufacturer: 'Finder', partNumber: '40.52', quantity: 1 }, { manufacturer: 'Finder', partNumber: '40.52', quantity: 2 }] } },
+    ]);
+    const rows = reportRows('bom', doc.reportContext());
+    expect(rows.map((r) => [r.quantity, r.manufacturer, r.partNumber, r.devices])).toEqual([
+      ['4', 'Finder', '40.52', '=SG+10-K2, =SG+10-K10'],
+      ['2', 'Weidmüller', 'WDU 2.5', '=SG+10-X1'],
+    ]);
+    expect(reportRows('deviceIndex', doc.reportContext()).find((r) => r.tag === '=SG+10-X1')?.part).toBe('Weidmüller WDU 2.5, weidmüller WDU 2.5');
+  });
+
   it('bill of materials: description, prices and supplier from the parts database, sum per currency', () => {
     const doc = project();
     doc.apply({

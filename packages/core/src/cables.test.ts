@@ -149,9 +149,12 @@ describe('wires', () => {
     expect(reportRows('cableDiagram', ctx).map((r) => [r.core, r.color, r.wire, r.to])).toEqual([
       ['1', 'BN', '5.3.1', ''],
       ['2', 'BK', '5.3.2', ''],
-      ['3', 'GY', '', 'spare'],
+      ['3', 'GY', '', 'Reserve'],
       ['PE', 'GNYE', '5.3.3', ''],
     ]);
     expect(reportRows('cableOverview', ctx)[0]).toMatchObject({ cable: '=SG+10-W1', type: '4G1.5', cores: '3/4', crossSection: '1,5 mm²' });
+    // English projects write a decimal point
+    doc.apply({ type: 'setProjectSettings', settings: { displayLanguage: 'en', languages: ['de', 'en'] } });
+    expect(reportRows('wireList', doc.reportContext())[0]?.crossSection).toBe('1.5 mm²');
   });
 });
