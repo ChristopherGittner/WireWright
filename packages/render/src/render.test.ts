@@ -206,6 +206,28 @@ describe('turned symbols', () => {
       }
     }
   });
+
+  it('a turned coil stacks tag and function text instead of putting them side by side', () => {
+    const d = new ProjectDocument(createDemoProject(library), library);
+    const ids = d.apply(
+      ([90, 270] as const).map((rotation, i) => ({
+        type: 'placeSymbol' as const,
+        pageId: 'p_sensors',
+        symbol: 'iec60617.relay.coil',
+        x: 280 + 60 * i,
+        y: 60,
+        rotation,
+        tag: { product: `K${9 + i}` },
+        props: { functionText: { de: 'Beölung', en: 'Lubrication' } },
+      })),
+    ).created;
+    const elements = renderPage(renderContext(d), 'p_sensors').elements;
+    const hit = (a: { x1: number; y1: number; x2: number; y2: number }, b: typeof a) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+    for (const id of ids) {
+      const field = (name: string) => textBox(elements.find((e) => e.kind === 'text' && e.meta?.itemId === id && e.meta.field === name) as Extract<SceneElement, { kind: 'text' }>);
+      expect(hit(field('tag'), field('functionText'))).toBe(false);
+    }
+  });
 });
 
 describe('acknowledged potential conflict', () => {

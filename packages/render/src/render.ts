@@ -996,13 +996,20 @@ interface ArrangedText {
 }
 
 /**
- * A turned symbol that only carries labels (connection symbols: name, cross-references …) keeps
- * them upright as one block beside its graphics, on the side its first label turns to. Turned
- * one by one, the labels would run into the small symbol or into each other.
+ * A turned symbol keeps its labels (tag, function text, cross-references …) upright as one block
+ * beside its graphics, on the side its first label turns to. Turned one by one, the labels would
+ * run into the small symbol or into each other.
  */
 function turnedLabels(item: Item, def: SymbolDefinition): TextArrangement | undefined {
-  const [first] = def.texts;
-  if (item.rotation === 0 || !first || !def.texts.every((t) => (ARRANGED_TEXT_FIELDS as readonly string[]).includes(t.field))) return undefined;
+  if (item.rotation === 0) return undefined;
+  const labels = def.texts.filter((t) => (ARRANGED_TEXT_FIELDS as readonly string[]).includes(t.field));
+  // A symbol with other texts too (pin numbers, contact image) keeps those in place; its labels
+  // become one block when turned by 90° or 270°, where turned one by one they would come to lie
+  // side by side on one line (tag and function text of a coil).
+  const onlyLabels = labels.length === def.texts.length;
+  if (!onlyLabels && (item.rotation === 180 || labels.length < 2)) return undefined;
+  const [first] = labels;
+  if (!first) return undefined;
   const p = transformPoint({ x: first.x, y: first.y }, item.rotation, item.mirror);
   const side = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'below' : 'above';
   return { side, angle: 0 };
