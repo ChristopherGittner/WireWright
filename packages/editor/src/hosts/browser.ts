@@ -60,7 +60,7 @@ class DirectoryStorage implements ProjectStorage {
 
 async function pickFolder(): Promise<OpenedProject | null> {
   if (!window.showDirectoryPicker) {
-    alert('Opening folders needs a Chromium-based browser (Chrome, Edge) or the Wirewright desktop app.');
+    alert(tr('Opening folders needs a Chromium-based browser (Chrome, Edge) or the Wirewright desktop app.'));
     return null;
   }
   try {

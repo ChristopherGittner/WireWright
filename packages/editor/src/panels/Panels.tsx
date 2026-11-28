@@ -168,7 +168,7 @@ export function PagesPanel() {
   const move = (delta: number) => current && store.apply({ type: 'movePage', pageId: current.pageId, index: Math.max(0, currentIndex + delta) }, 'move page');
   const remove = () => {
     if (!current || !currentPage) return;
-    if (!confirm(`Delete page ${pageFullName(currentPage)}?`)) return;
+    if (!confirm(tr('Delete page {page}?', { page: pageFullName(currentPage) }))) return;
     store.apply({ type: 'deletePage', pageId: current.pageId }, 'delete page');
     const next = state.project.pages.filter((id) => id !== current.pageId)[Math.max(0, currentIndex - 1)];
     store.set({ sheet: next ? { pageId: next, sheet: 0 } : null });

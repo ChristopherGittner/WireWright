@@ -3347,7 +3347,7 @@ function LanguageBar() {
   };
   const remove = (language: string) => {
     if (languages.length === 1) return store.notify('A project needs at least one language', true);
-    if (!confirm(`Remove ${language} from the project languages? Texts already translated to ${language} stay in the files but are no longer shown.`)) return;
+    if (!confirm(tr('Remove {language} from the project languages? Texts already translated to {language} stay in the files but are no longer shown.', { language }))) return;
     const next = languages.filter((l) => l !== language);
     if (save(next) && store.state.language === language) store.set({ language: next[0]! });
   };
