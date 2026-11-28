@@ -143,6 +143,34 @@ describe('I/O cards and points', () => {
     expect(() => doc.apply({ type: 'assignPlcAddresses', station: 'nope' })).toThrow(/not found/);
   });
 
+  it('digital and analog inputs share the bytes (Siemens I/IW): analog cards come after, on even bytes', () => {
+    const { doc, pageId } = cardProject();
+    const ai = library.device('wago.750-455')!;
+    doc.apply([
+      placeFunctionCommand(wago, 0, library, { pageId, x: 300, y: 40, id: 'i_card2' }),
+      placeFunctionCommand(ai, 0, library, { pageId, x: 300, y: 160, id: 'i_ai' }),
+      placeFunctionCommand(wago, 0, library, { pageId, x: 300, y: 260, id: 'i_card3' }),
+    ]);
+    const items = () => (doc.state.pages[pageId] as SchematicPage).items;
+    for (const [id, slot] of [['i_card', 1], ['i_card2', 2], ['i_ai', 3], ['i_card3', 4]] as const) {
+      const item = items().find((i) => i.id === id)!;
+      doc.apply({ type: 'setItemProperties', pageId, itemId: id, props: { plc: { ...item.props!.plc!, station: 'PLC1', slot, start: {} } } });
+    }
+    doc.apply({ type: 'assignPlcAddresses' });
+    const start = (id: string) => items().find((i) => i.id === id)!.props!.plc!.start;
+    expect([start('i_card')?.DI, start('i_card2')?.DI, start('i_ai')?.AI, start('i_card3')?.DI]).toEqual([0, 1, 2, 10]);
+    expect(doc.plc().issues.filter((i) => i.code === 'plc.addressOverlap')).toEqual([]);
+    // an analog card at IW0 overlaps the digital inputs I0.0..I0.7
+    const aiItem = items().find((i) => i.id === 'i_ai')!;
+    doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_ai', props: { plc: { ...aiItem.props!.plc!, start: { AI: 0 } } } });
+    expect(doc.plc().issues.filter((i) => i.code === 'plc.addressOverlap').map((i) => i.message)).toHaveLength(2); // with -4A1 and the card after it
+    // analog addresses of their own (IW256) when the PLC says so
+    doc.apply({ type: 'setPlcs', plcs: [{ ...siemens, firstAddress: { AI: 256 } }] });
+    doc.apply({ type: 'assignPlcAddresses' });
+    expect([start('i_card3')?.DI, start('i_ai')?.AI]).toEqual([2, 256]);
+    expect(doc.plc().issues.filter((i) => i.code === 'plc.addressOverlap')).toEqual([]);
+  });
+
   it('numbers cards that are not drawn yet', () => {
     const { doc, pageId } = cardProject();
     doc.apply({ type: 'setPlcs', plcs: [{ ...siemens, firstAddress: { DI: 10 } }] });

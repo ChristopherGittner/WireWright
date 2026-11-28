@@ -100,6 +100,14 @@ export const library = new MapLibrary({
       },
     },
     {
+      id: 'wago.750-455',
+      name: 'WAGO 750-455 4AI',
+      manufacturer: 'WAGO',
+      partNumber: '750-455',
+      functions: [{ symbol: 'card', main: true }],
+      plc: { channels: [1, 2, 3, 4].map((channel) => ({ channel, kind: 'AI' as const, pin: String(channel) })) },
+    },
+    {
       id: 'relay.2no',
       name: 'Relay 2 NO',
       functions: [

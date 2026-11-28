@@ -352,7 +352,10 @@ what a symbol is used for, e.g. "Motor 1 rechts".
   addresses, tag names and functions (grey: inherited).
 - **I/O point properties:** the card channel it shows.
 - **PLC button:** number start addresses (only missing / all / selected
-  cards; optional step between card starts, e.g. 10 for I0.0, I10.0, I20.0) and export the I/O list (CSV), TIA Portal tag table, Codesys GVL or
+  cards; optional step between card starts, e.g. 10 for I0.0, I10.0, I20.0; in
+  slot order, digital and analog inputs share the bytes as in TIA Portal and
+  Codesys – I0.0…I1.7, then IW2 – unless the PLC has a first analog address of
+  its own, e.g. IW256) and export the I/O list (CSV), TIA Portal tag table, Codesys GVL or
   GX Works3 labels. TIA takes tag names as they are; for Codesys and GX Works3
   names are written as IEC identifiers (umlauts spelled out, other characters
   as `_`: `Förderband -B1` → `Foerderband_B1`). The Issues panel warns about

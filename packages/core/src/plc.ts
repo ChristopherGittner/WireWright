@@ -28,6 +28,15 @@ const SIEMENS_PREFIX: Record<'international' | 'german', Record<IoKind, string>>
 };
 
 /** Size a card's channels of one kind take in the address space (bytes, or points for Mitsubishi). */
+/**
+ * Kinds that share one address range: Siemens and Codesys address digital and analog
+ * inputs in the same bytes (I0.0 and IW0 are the same byte), outputs likewise; Mitsubishi
+ * X/Y devices are separate from analog values.
+ */
+export function addressAreas(station: PlcStation): IoKind[][] {
+  return station.family === 'mitsubishi' ? [['DI'], ['DO'], ['AI'], ['AO']] : [['DI', 'AI'], ['DO', 'AO']];
+}
+
 export function addressSize(station: PlcStation, kind: IoKind, count: number): number {
   if (count === 0) return 0;
   if (station.family === 'mitsubishi') {
@@ -294,13 +303,16 @@ function checkStations(cards: PlcCardInfo[], issues: Issue[]): void {
   }
   for (const [name, list] of byStation) {
     const station = list[0]!.station!;
-    for (const kind of IO_KINDS) {
-      const ranges = list.flatMap((card) => {
-        const count = card.channels.filter((c) => c.channel.kind === kind).length;
-        const start = card.start[kind];
-        const size = addressSize(station, kind, count);
-        return start === undefined || size === 0 ? [] : [{ card, from: start, to: start + size }];
-      });
+    for (const area of addressAreas(station)) {
+      const kind = area.join('/');
+      const ranges = list.flatMap((card) =>
+        area.flatMap((k) => {
+          const count = card.channels.filter((c) => c.channel.kind === k).length;
+          const start = card.start[k];
+          const size = addressSize(station, k, count);
+          return start === undefined || size === 0 ? [] : [{ card, from: start, to: start + size }];
+        }),
+      );
       ranges.sort((a, b) => a.from - b.from);
       for (let i = 1; i < ranges.length; i++) {
         const a = ranges[i - 1]!;

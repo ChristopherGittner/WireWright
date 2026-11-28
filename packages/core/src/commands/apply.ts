@@ -6,7 +6,7 @@ import { addGroup, normalizeGroups, removeOutermostGroups } from '../groups.js';
 import { newId } from '../ids.js';
 import type { Library } from '../library.js';
 import { planPageNames, planRenumbering, proposeDeviceName } from '../naming.js';
-import { addressSize, buildPlcIndex, IO_KINDS, placePlcCommand } from '../plc.js';
+import { addressAreas, addressSize, buildPlcIndex, placePlcCommand } from '../plc.js';
 import { devicePages, pageOrStore, PLC_STORE_PAGE } from '../plcStore.js';
 import { placeFunctionCommand } from '../devicelib.js';
 import { buildCableIndex, buildWireIndex } from '../cables.js';
@@ -432,19 +432,28 @@ function assignPlcAddresses(draft: DraftState, cmd: CommandOf<'assignPlcAddresse
     if (cmd.station !== undefined && cmd.station !== name) continue;
     const station = stations.get(name)!;
     cards.sort((a, b) => (a.slot ?? Number.MAX_SAFE_INTEGER) - (b.slot ?? Number.MAX_SAFE_INTEGER) || naturalCompare(a.key, b.key));
-    for (const kind of IO_KINDS) {
-      const renumber = (card: Card) => (!wanted || wanted.has(card.key)) && !(cmd.onlyMissing && card.start[kind] !== undefined);
+    // An analog first address of its own (e.g. IW256) gives analog values their own range.
+    const areas = addressAreas(station).flatMap((area) => (area.some((k) => (k === 'AI' || k === 'AO') && station.firstAddress?.[k] !== undefined) ? area.map((k) => [k]) : [area]));
+    for (const area of areas) {
+      const renumber = (card: Card, kind: IoKind) => (!wanted || wanted.has(card.key)) && !(cmd.onlyMissing && card.start[kind] !== undefined);
       // Cards that keep their addresses are left alone; numbering continues after them.
-      let next = station.firstAddress?.[kind] ?? 0;
+      let next = 0;
       for (const card of cards) {
-        const start = card.start[kind];
-        if (!renumber(card) && start !== undefined) next = Math.max(next, start + Math.max(addressSize(station, kind, card.counts[kind]), cmd.step ?? 0));
+        for (const kind of area) {
+          const start = card.start[kind];
+          if (!renumber(card, kind) && start !== undefined) next = Math.max(next, start + Math.max(addressSize(station, kind, card.counts[kind]), cmd.step ?? 0));
+        }
       }
+      // In slot order; digital and analog of one direction share the bytes (Siemens I/IW, Codesys %IX/%IW).
       for (const card of cards) {
-        const size = addressSize(station, kind, card.counts[kind]);
-        if (size === 0 || !renumber(card)) continue;
-        card.start[kind] = next;
-        next += Math.max(size, cmd.step ?? 0);
+        for (const kind of area) {
+          const size = addressSize(station, kind, card.counts[kind]);
+          if (size === 0 || !renumber(card, kind)) continue;
+          next = Math.max(next, station.firstAddress?.[kind] ?? 0);
+          if (kind === 'AI' || kind === 'AO') next += next % 2; // word addresses on even bytes
+          card.start[kind] = next;
+          next += Math.max(size, cmd.step ?? 0);
+        }
       }
     }
     for (const card of cards) {
