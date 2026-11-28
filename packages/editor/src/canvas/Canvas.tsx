@@ -238,8 +238,10 @@ function SchematicCanvas() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) spaceDown.current = true;
-      if (e.key === 'Home' && !(e.target instanceof HTMLInputElement)) fit();
+      const target = e.target;
+      if (store.state.dialog || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      if (e.code === 'Space') spaceDown.current = true;
+      if (e.key === 'Home') fit();
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'Space') spaceDown.current = false;

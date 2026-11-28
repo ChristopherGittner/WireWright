@@ -245,6 +245,21 @@ describe('undo, redo and batches', () => {
     expect([...changes.deletedPages]).toEqual([pageId]);
     expect(doc.hasChanges).toBe(false);
   });
+
+  it('changes of a failed save can be put back; newer changes take precedence', () => {
+    const { doc, pageId } = documentWithPage();
+    place(doc, pageId, { symbol: 'coil' });
+    const failed = doc.takeChanges();
+    doc.apply({ type: 'createPage', id: 'p_seven', name: '7' });
+    doc.restoreChanges(failed);
+    const changes = doc.takeChanges();
+    expect([...changes.pages].sort()).toEqual([pageId, 'p_seven'].sort());
+    doc.apply({ type: 'deletePage', pageId });
+    doc.restoreChanges(failed); // the page was deleted after the failed save: it is removed, not written
+    const after = doc.takeChanges();
+    expect([...after.pages]).toEqual([]);
+    expect([...after.deletedPages]).toEqual([pageId]);
+  });
 });
 
 describe('renaming', () => {

@@ -421,6 +421,16 @@ export class EditorStore {
   // -------------------------------------------------------------------------
   // Project
 
+  /**
+   * Opens the project `choose` returns (a folder picker, an archive, a recent entry).
+   * Unsaved changes, also of a macro being edited, are only dropped after asking.
+   */
+  async openFrom(choose: () => Promise<OpenedProject | null | undefined>): Promise<void> {
+    if (this.hasUnsavedChanges && !confirm(tr('There are unsaved changes. Discard them and open another project?'))) return;
+    const project = await choose();
+    if (project) await this.open(project);
+  }
+
   async open(project: OpenedProject): Promise<void> {
     try {
       await this.loadSharedLibrary();
@@ -444,6 +454,7 @@ export class EditorStore {
         grid: doc.state.project.settings.defaultGridMm,
         dirty: false,
         dialog: null,
+        macroEdit: null,
       });
       document.title = `${doc.state.project.name} – Wirewright`;
     } catch (error) {
@@ -506,7 +517,13 @@ export class EditorStore {
     if (!doc || !project) return;
     try {
       project.markOwnWrite?.();
-      await saveProject(project.storage, doc.state, doc.takeChanges());
+      const changes = doc.takeChanges();
+      try {
+        await saveProject(project.storage, doc.state, changes);
+      } catch (error) {
+        doc.restoreChanges(changes); // written again by the next save
+        throw error;
+      }
       this.set({ dirty: false });
       this.notify('Saved');
     } catch (error) {

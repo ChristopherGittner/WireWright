@@ -169,9 +169,9 @@ function Welcome() {
       <h1>{tr('Wirewright')}</h1>
       <p>{tr('Free electrical plans')}</p>
       <div className="welcome-buttons">
-        <button onClick={() => void host.openProject().then((p) => p && store.open(p))}>{tr('Open project folder…')}</button>
-        <button onClick={() => void host.newProject().then((p) => p && store.open(p))}>{tr('New project…')}</button>
-        {host.openArchive && <button onClick={() => void host.openArchive!().then((p) => p && store.open(p))}>{tr('Open archive…')}</button>}
+        <button onClick={() => void store.openFrom(() => host.openProject())}>{tr('Open project folder…')}</button>
+        <button onClick={() => void store.openFrom(() => host.newProject())}>{tr('New project…')}</button>
+        {host.openArchive && <button onClick={() => void store.openFrom(() => host.openArchive!())}>{tr('Open archive…')}</button>}
         <button onClick={() => store.set({ dialog: { kind: 'machine' } })}>
           <Icon name="machine" /> {tr('Machine settings…')}
         </button>
@@ -263,6 +263,11 @@ function Toolbar({ tabs }: { tabs: TabState }) {
   const project = useEditor((s) => s.project);
   const page = sheet ? doc.state.pages[sheet.pageId] : undefined;
   const { host } = store;
+  const projectName = doc.state.project.name;
+  // The window title follows renames and shows unsaved changes.
+  useEffect(() => {
+    document.title = `${dirty ? '• ' : ''}${projectName} – Wirewright`;
+  }, [projectName, dirty]);
 
   return (
     <header className="toolbar">
@@ -275,11 +280,11 @@ function Toolbar({ tabs }: { tabs: TabState }) {
         {dirty ? ' •' : ''}
       </span>
       <ToolSection label={tr('File')}>
-        <ToolButton icon="newProject" label={tr('New project')} onClick={() => void host.newProject().then((p) => p && store.open(p))} />
-        <ToolButton icon="open" label={tr('Open project folder')} shortcut="Ctrl+O" onClick={() => void host.openProject().then((p) => p && store.open(p))} />
+        <ToolButton icon="newProject" label={tr('New project')} onClick={() => void store.openFrom(() => host.newProject())} />
+        <ToolButton icon="open" label={tr('Open project folder')} shortcut="Ctrl+O" onClick={() => void store.openFrom(() => host.openProject())} />
         <ToolButton icon="save" label={tr('Save')} shortcut="Ctrl+S" disabled={!dirty} onClick={() => void store.save()} />
         <ToolButton icon="archive" label={tr('Save as archive: the whole project in one file (.wirewright.zip)')} onClick={() => void saveArchive(store)} />
-        {host.openArchive && <ToolButton icon="unarchive" label={tr('Open a project archive (.wirewright.zip)')} onClick={() => void host.openArchive!().then((p) => p && store.open(p))} />}
+        {host.openArchive && <ToolButton icon="unarchive" label={tr('Open a project archive (.wirewright.zip)')} onClick={() => void store.openFrom(() => host.openArchive!())} />}
       </ToolSection>
       <ToolSection label={tr('Edit')}>
         <ToolButton icon="undo" label={doc.undoLabel ? `${tr('Undo')}: ${tr(doc.undoLabel)}` : tr('Undo')} shortcut="Ctrl+Z" disabled={!doc.canUndo} onClick={() => store.undo()} />
@@ -435,7 +440,7 @@ function useKeyboard(store: EditorStore, setTab: (t: Tab) => void) {
       const key = e.key.toLowerCase();
 
       if (ctrl && key === 's') return void (e.preventDefault(), store.save());
-      if (ctrl && key === 'o') return void (e.preventDefault(), store.host.openProject().then((p) => p && store.open(p)));
+      if (ctrl && key === 'o') return void (e.preventDefault(), store.openFrom(() => store.host.openProject()));
       if (ctrl && key === 'z' && !e.shiftKey) return void (e.preventDefault(), store.undo());
       if ((ctrl && key === 'y') || (ctrl && e.shiftKey && key === 'z')) return void (e.preventDefault(), store.redo());
       if (ctrl && key === 'h') return void (e.preventDefault(), store.set({ dialog: { kind: 'find' } }));

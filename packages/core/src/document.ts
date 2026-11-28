@@ -289,6 +289,18 @@ export class ProjectDocument {
     return changes;
   }
 
+  /**
+   * Puts changes taken with `takeChanges` back (their save failed), so the next
+   * save writes them again. Changes made since then take precedence.
+   */
+  restoreChanges(older: ChangeSet): void {
+    const now = this.#changes;
+    now.project ||= older.project;
+    now.library ||= older.library;
+    for (const id of older.pages) if (!now.deletedPages.has(id)) now.pages.add(id);
+    for (const id of older.deletedPages) if (!now.pages.has(id)) now.deletedPages.add(id);
+  }
+
   #track(patches: readonly Patch[]): void {
     for (const { op, path } of patches) {
       if (path[0] === 'project') {
