@@ -94,6 +94,22 @@ export function buildSheets(ctx: ReportContext): SheetList {
   return { sheets, issues };
 }
 
+/**
+ * The rows of a report split into sheets. A heading row (a terminal strip's) never ends a sheet:
+ * it moves to the next sheet together with the rows it heads.
+ */
+function sheetRows(rows: ReportRow[], perSheet: number): ReportRow[][] {
+  const chunks: ReportRow[][] = [];
+  let start = 0;
+  while (start < rows.length) {
+    let end = Math.min(start + perSheet, rows.length);
+    while (end < rows.length && end - 1 > start && rows[end - 1]!.kind === 'strip') end--;
+    chunks.push(rows.slice(start, end));
+    start = end;
+  }
+  return chunks.length > 0 ? chunks : [[]];
+}
+
 function expand(pages: Page[], rowsByPage: Map<string, ReportRow[]>, rowsPerSheet: Map<string, number>): Sheet[] {
   const sheets: Sheet[] = [];
   for (const page of pages) {
@@ -104,7 +120,8 @@ function expand(pages: Page[], rowsByPage: Map<string, ReportRow[]>, rowsPerShee
     }
     const rows = rowsByPage.get(page.id) ?? [];
     const perSheet = rowsPerSheet.get(page.id) ?? FALLBACK_ROWS;
-    const count = Math.max(1, Math.ceil(rows.length / perSheet));
+    const chunks = sheetRows(rows, perSheet);
+    const count = chunks.length;
     for (let i = 0; i < count; i++) {
       const name = count === 1 ? page.name : `${page.name}.${i + 1}`;
       sheets.push({
@@ -114,7 +131,7 @@ function expand(pages: Page[], rowsByPage: Map<string, ReportRow[]>, rowsPerShee
         name,
         fullName: pageFullName({ name, ...(page.structure ? { structure: page.structure } : {}) }),
         number: sheets.length + 1,
-        rows: rows.slice(i * perSheet, (i + 1) * perSheet),
+        rows: chunks[i]!,
       });
     }
   }

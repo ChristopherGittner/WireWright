@@ -76,7 +76,7 @@ export const library = new MapLibrary({
     symbol({ id: 'deviceBox', function: 'box.device', defaultRole: 'main', letterCode: 'A', resizable: true, links: [] }),
   ],
   frames: [frame],
-  forms: (['pageIndex', 'deviceIndex', 'bom', 'terminalList'] as const).map((kind) => ({
+  forms: (['pageIndex', 'deviceIndex', 'bom', 'terminalList', 'terminalDiagram'] as const).map((kind) => ({
     id: `iec.form.${kind}`,
     name: kind,
     kind,

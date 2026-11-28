@@ -99,6 +99,21 @@ describe('report rows', () => {
     expect(reportRows('bom', doc.reportContext())).toHaveLength(1);
   });
 
+  it('a strip heading does not end a sheet: it moves on with its terminals', () => {
+    const doc = project(); // -X1:1
+    const pageId = doc.state.project.pages[0]!;
+    doc.apply([
+      { type: 'placeSymbol', pageId, symbol: 'terminal', x: column(6), y: 40, tag: { product: 'X2' }, props: { terminal: '1' } },
+      { type: 'createReportPage', id: 'p_td', name: '90', kind: 'terminalDiagram' },
+    ]);
+    // 3 rows per sheet in the test forms: [-X1, 1, -X2] would leave -X2 alone at the bottom
+    const sheets = doc.sheets().sheets.filter((sh) => sh.pageId === 'p_td');
+    expect(sheets.map((sh) => sh.rows!.map((r) => (r.kind === 'strip' ? `strip ${r.strip}` : r.terminal)))).toEqual([
+      ['strip =SG+10-X1', '1'],
+      ['strip =SG+10-X2', '1'],
+    ]);
+  });
+
   it('terminal list: internal and external targets of each terminal', () => {
     const rows = reportRows('terminalList', project().reportContext());
     expect(rows).toEqual([{ strip: '=SG+10-X1', terminal: '1', external: '', internal: '=SG+10-K10:13', bridge: '', page: '=SG+10/5.3' }]);
