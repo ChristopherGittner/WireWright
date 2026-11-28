@@ -471,7 +471,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     'place_symbol',
     {
       description:
-        'Places a symbol on a schematic page. Main functions (coils …) are named automatically (-5K3) unless a tag is given; they never join another device. A contact without a tag joins the device of the nearest device symbol to its left at the same height (same y); otherwise give the tag of its device. Inside a device box, symbols become functions of the box device. Returns the placed item with its connection points.',
+        'Places a symbol on a schematic page. Main functions (coils …) are named automatically (-5K3) unless a tag is given; they never join another device. A contact without a tag joins the device of the nearest device symbol to its left at the same height (same y); otherwise give the tag of its device. Inside a device box, symbols become functions of the box device. Returns the placed item with its connection points, and `problems` when the placement causes any (outside the sheet, a second main function for the tag …).',
       inputSchema: {
         page: pageArg,
         symbol: z.string().describe('Symbol ID from search_symbols'),
@@ -526,7 +526,9 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
             ...(args.pins ? { pins: args.pins } : {}),
           });
           if (args.links !== undefined) doc.apply({ type: 'setItemProperties', pageId: page.id, itemId: created[0]!, links: args.links });
-          return placedItem(doc, page.id, created[0]!);
+          const placed = placedItem(doc, page.id, created[0]!);
+          const problems = placementProblems(doc, page.id, created[0]!);
+          return problems.length > 0 ? { ...placed, problems } : placed;
         }),
       ),
   );
@@ -1568,6 +1570,26 @@ async function respond(fn: () => unknown): Promise<CallToolResult> {
     }
     throw error;
   }
+}
+
+/**
+ * Problems a placement causes right away, so the client sees them in the result instead of in a
+ * later check_project: a point outside the sheet, errors of the item or its device (e.g. a
+ * second main function for the same tag).
+ */
+function placementProblems(doc: ProjectDocument, pageId: string, itemId: string): string[] {
+  const page = doc.state.pages[pageId] as SchematicPage;
+  const item = page.items.find((i) => i.id === itemId)!;
+  const problems: string[] = [];
+  const frame = doc.library.frame(page.frame ?? doc.state.project.settings.defaultFrame);
+  if (frame && (item.x < 0 || item.y < 0 || item.x > frame.size.width || item.y > frame.size.height)) {
+    problems.push(`(${item.x}, ${item.y}) is outside the sheet (0…${frame.size.width} × 0…${frame.size.height} mm); move it into the drawing area`);
+  }
+  const device = doc.devices().byItem.get(itemId);
+  for (const issue of doc.check()) {
+    if (issue.severity === 'error' && (issue.itemId === itemId || (device !== undefined && issue.device === device))) problems.push(issue.message);
+  }
+  return problems;
 }
 
 /** How to fix the call, for errors an AI client runs into (wrong kind of ID, short device tags). */

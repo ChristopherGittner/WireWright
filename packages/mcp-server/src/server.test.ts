@@ -55,6 +55,17 @@ describe('Wirewright MCP server', () => {
     expect((await call('rename_device', { device: '-K9', to: '-K5' })).data).toMatch(/full tag/);
   });
 
+  it('place_symbol reports problems it causes: outside the sheet, a second main function', async () => {
+    await ok('create_project', { name: 'P' });
+    await ok('create_page', { name: '5', function: 'SG' });
+    const first = await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: 104, y: 120, tag: '-K9' });
+    expect(first.problems).toBeUndefined();
+    const second = await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: 144, y: 120, tag: '-K9' });
+    expect(second.problems.join(' ')).toMatch(/main function/);
+    const far = await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: -10, y: 5000 });
+    expect(far.problems[0]).toMatch(/outside the sheet/);
+  });
+
   it('asks for create_project when the folder is empty', async () => {
     const { data, isError } = await call('get_project');
     expect(isError).toBe(true);
