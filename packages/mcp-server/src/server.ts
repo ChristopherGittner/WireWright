@@ -285,7 +285,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
           const structure = { ...(args.function ? { function: args.function } : {}), ...(args.location ? { location: args.location } : {}) };
           const { created } = doc.apply({
             type: 'createPage',
-            name: args.name,
+            name: args.name.trim(),
             ...(args.description !== undefined ? { description: args.description } : {}),
             ...(Object.keys(structure).length > 0 ? { structure } : {}),
             ...(args.index !== undefined ? { index: args.index } : {}),
@@ -448,13 +448,14 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
       respond(() =>
         session.run((doc) => {
           const page = resolvePage(doc.state, args.page);
+          if (args.name !== undefined && args.name.trim() === '') throw new ToolError('A page needs a name; leave name out to keep it');
           const language = doc.state.project.settings.displayLanguage;
           const clear = (v: string | undefined) => (v === undefined ? undefined : v === '' ? null : v);
           const structure = { function: clear(args.function), location: clear(args.location) };
           doc.apply({
             type: 'setPageProperties',
             pageId: page.id,
-            ...(args.name ? { name: args.name } : {}),
+            ...(args.name ? { name: args.name.trim() } : {}),
             ...(args.description !== undefined
               ? { description: args.description === '' ? null : typeof page.description === 'object' ? { ...page.description, [language]: args.description } : { [language]: args.description } }
               : {}),
@@ -1050,9 +1051,9 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
       description: 'Creates or changes a PLC station. Families: siemens (mnemonic international I/Q or german E/A), codesys, mitsubishi (series fx = octal X/Y, iqr = hex X/Y).',
       inputSchema: {
         name: z.string(),
-        family: z.enum(['siemens', 'codesys', 'mitsubishi']),
-        mitsubishiSeries: z.enum(['fx', 'iqr']).optional(),
-        mnemonic: z.enum(['international', 'german']).optional(),
+        family: z.enum(['siemens', 'codesys', 'mitsubishi']).optional().describe('Required unless remove'),
+        mitsubishiSeries: z.enum(['fx', 'iqr']).optional().describe('Mitsubishi only'),
+        mnemonic: z.enum(['international', 'german']).optional().describe('Siemens only'),
         description: z.string().optional(),
         firstAddress: startArg.optional().describe('First addresses for numbering'),
         remove: z.boolean().optional().describe('Delete this PLC instead'),
@@ -1061,11 +1062,16 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     (args) =>
       respond(() =>
         session.run((doc) => {
+          const names = doc.state.project.plcs.map((p) => p.name);
           const others = doc.state.project.plcs.filter((p) => p.name !== args.name);
           if (args.remove) {
+            if (!names.includes(args.name)) throw new ToolError(`PLC ${args.name} not found. PLCs: ${names.join(', ') || 'none'}`);
             doc.apply({ type: 'setPlcs', plcs: others });
             return others;
           }
+          if (!args.family) throw new ToolError('family is required to create or change a PLC: siemens, codesys or mitsubishi');
+          if (args.mitsubishiSeries && args.family !== 'mitsubishi') throw new ToolError('mitsubishiSeries is only for family mitsubishi');
+          if (args.mnemonic && args.family !== 'siemens') throw new ToolError('mnemonic is only for family siemens');
           const station: PlcStation = {
             name: args.name,
             family: args.family,
@@ -1258,7 +1264,14 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
   server.registerTool(
     'get_io_list',
     { description: 'All I/O channels (of one PLC): card, channel, pin, address, tag name, function and where the channel is drawn.', inputSchema: { plc: z.string().optional() } },
-    ({ plc }) => respond(() => session.run((doc) => plcIoRows(doc.reportContext(), plc))),
+    ({ plc }) =>
+      respond(() =>
+        session.run((doc) => {
+          const names = doc.state.project.plcs.map((p) => p.name);
+          if (plc !== undefined && !names.includes(plc)) throw new ToolError(`PLC ${plc} not found. PLCs: ${names.join(', ') || 'none'}`);
+          return plcIoRows(doc.reportContext(), plc);
+        }),
+      ),
   );
 
   server.registerTool(
@@ -1551,22 +1564,34 @@ async function respond(fn: () => unknown): Promise<CallToolResult> {
     return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
   } catch (error) {
     if (error instanceof ToolError || error instanceof CommandError || error instanceof ProjectLoadError) {
-      return { isError: true, content: [{ type: 'text', text: error.message }] };
+      return { isError: true, content: [{ type: 'text', text: error.message + hint(error.message) }] };
     }
     throw error;
   }
 }
 
+/** How to fix the call, for errors an AI client runs into (wrong kind of ID, short device tags). */
+function hint(message: string): string {
+  if (/IDs look like/.test(message)) return '\nItem IDs (i_…) are listed by get_page, page IDs (p_…) by list_pages.';
+  if (/^Device .* not found/.test(message)) return '\nUse the full tag with structure, e.g. =FB+CAB1-K9; list_devices lists them.';
+  return '';
+}
+
 function resolvePage(state: ProjectState, ref: string): Page {
   const pages = state.project.pages.flatMap((id) => (state.pages[id] ? [state.pages[id]] : []));
+  const byName = (name: (p: Page) => string, wanted: string) => {
+    const found = pages.filter((p) => name(p) === wanted);
+    if (found.length > 1) throw new ToolError(`Several pages are named "${ref}"; use the full name: ${found.map(pageFullName).join(', ')}`);
+    return found[0];
+  };
+  // Exact first; then ignoring surrounding spaces and case ("a" for page "A").
+  const loose = ref.trim().toLowerCase();
   const match =
     pages.find((p) => p.id === ref) ??
     pages.find((p) => pageFullName(p) === ref) ??
-    (() => {
-      const byName = pages.filter((p) => p.name === ref);
-      if (byName.length > 1) throw new ToolError(`Several pages are named "${ref}"; use the full name: ${byName.map(pageFullName).join(', ')}`);
-      return byName[0];
-    })();
+    byName((p) => p.name, ref) ??
+    pages.find((p) => pageFullName(p).toLowerCase() === loose) ??
+    byName((p) => p.name.trim().toLowerCase(), loose);
   if (!match) throw new ToolError(`Page "${ref}" not found. Pages: ${pages.map(pageFullName).join(', ') || '(none)'}`);
   return match;
 }

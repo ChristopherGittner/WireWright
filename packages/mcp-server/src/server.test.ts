@@ -40,6 +40,21 @@ describe('Wirewright MCP server', () => {
     expect(client.getInstructions()).toMatch(/autoconnect/);
   });
 
+  it('tells the client how to fix a call: PLCs, page names, IDs, device tags', async () => {
+    await ok('create_project', { name: 'P' });
+    await ok('create_page', { name: ' A ', function: 'SG' });
+    expect((await ok('get_page', { page: 'a' })).name).toBe('A');
+    expect((await call('set_page', { page: 'A', name: ' ' })).data).toMatch(/needs a name/);
+    expect((await call('set_plc', { name: 'X', remove: true })).data).toMatch(/PLC X not found/);
+    expect((await call('set_plc', { name: 'X' })).data).toMatch(/family is required/);
+    expect((await call('set_plc', { name: 'X', family: 'siemens', mitsubishiSeries: 'fx' })).data).toMatch(/only for family mitsubishi/);
+    await ok('set_plc', { name: 'PLC1', family: 'siemens' });
+    expect(await ok('set_plc', { name: 'PLC1', remove: true })).toEqual([]);
+    expect((await call('get_io_list', { plc: 'NOPE' })).data).toMatch(/PLC NOPE not found/);
+    expect((await call('move_items', { page: 'A', items: ['nope'], dx: 4, dy: 0 })).data).toMatch(/listed by get_page/);
+    expect((await call('rename_device', { device: '-K9', to: '-K5' })).data).toMatch(/full tag/);
+  });
+
   it('asks for create_project when the folder is empty', async () => {
     const { data, isError } = await call('get_project');
     expect(isError).toBe(true);

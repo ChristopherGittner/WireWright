@@ -5,7 +5,9 @@ Claude can read and edit a project. Design: [ADR-007](decisions.md).
 
 The server works in **project folder mode**: it is started for one project
 folder, loads the project from disk on every tool call, and writes back only
-the files that changed. It cannot read or write outside that folder.
+the files that changed. It writes only inside that folder; the import tools
+(`import_parts`, `import_plc_tags`) read the file they are given, which may lie
+elsewhere (e.g. an ERP export in the downloads folder).
 
 ## Setup
 
