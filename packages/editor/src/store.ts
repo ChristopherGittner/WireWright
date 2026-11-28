@@ -398,9 +398,30 @@ export class EditorStore {
 
   set(patch: Partial<EditorState>): void {
     const previous = this.#state.sheet;
+    const wasDirty = this.#state.dirty;
     this.#state = { ...this.#state, ...patch };
     for (const l of this.#listeners) l();
     if (patch.sheet && patch.sheet.pageId !== previous?.pageId) this.#rememberPage();
+    if (this.#state.dirty !== wasDirty || 'machine' in patch) this.#scheduleAutosave();
+  }
+
+  #autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Autosave (machine setting): the project is saved the set number of minutes after
+   * its first unsaved change. While a dialog, an inline edit or a macro is open it
+   * waits half a minute and tries again.
+   */
+  #scheduleAutosave(delayMs?: number): void {
+    clearTimeout(this.#autosaveTimer);
+    const minutes = this.#state.machine.autosaveMinutes;
+    if (!minutes || !this.#state.dirty) return;
+    this.#autosaveTimer = setTimeout(() => {
+      const s = this.#state;
+      if (!s.dirty || !s.project) return;
+      if (s.dialog || s.inlineEdit || s.macroEdit) return this.#scheduleAutosave(30_000);
+      void this.save('Saved automatically');
+    }, delayMs ?? minutes * 60_000);
   }
 
   #viewTimer: ReturnType<typeof setTimeout> | undefined;
@@ -507,7 +528,7 @@ export class EditorStore {
     return this.#changes.value;
   }
 
-  async save(): Promise<void> {
+  async save(message = 'Saved'): Promise<void> {
     // Ctrl+S while editing a macro saves the macro.
     if (this.#state.macroEdit) {
       await this.finishMacroEdit(true, this.#state.macroEdit.sources.includes('shared'));
@@ -524,8 +545,9 @@ export class EditorStore {
         doc.restoreChanges(changes); // written again by the next save
         throw error;
       }
-      this.set({ dirty: false });
-      this.notify('Saved');
+      // Edits made while writing stay unsaved.
+      if (this.#state.doc === doc && !doc.hasChanges) this.set({ dirty: false });
+      this.notify(message);
     } catch (error) {
       this.notify(tr('Saving failed: {error}', { error: (error as Error).message }), true);
     }

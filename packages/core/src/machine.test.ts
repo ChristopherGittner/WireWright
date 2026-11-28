@@ -27,6 +27,8 @@ describe('machine settings', () => {
       newProject: { potentials: [{ name: 'PE', type: 'PE' }] },
     });
     expect(readMachineSettings('nonsense')).toEqual({});
+    // one bad value does not reset the others (MCP live mode, autosave)
+    expect(readMachineSettings({ mcp: { enabled: true, port: 4100 }, autosaveMinutes: 5, uiLanguage: 7 })).toEqual({ mcp: { enabled: true, port: 4100 }, autosaveMinutes: 5 });
   });
 
   it('named languages still show the first one by default', () => {

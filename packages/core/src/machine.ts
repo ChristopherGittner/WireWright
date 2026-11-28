@@ -8,6 +8,8 @@ import { potentialSchema, settingsSchema, type Potential, type ProjectSettings }
 export const machineSettingsSchema = z.object({
   /** Language of the editor's own texts (menus, dialogs). */
   uiLanguage: z.string().min(1).optional(),
+  /** Saves the open project this many minutes after the first unsaved change (absent: off). */
+  autosaveMinutes: z.int().min(1).max(120).optional(),
   /** Desktop app: MCP server for AI assistants working on the open project (live mode). */
   mcp: z.object({ enabled: z.boolean(), port: z.int().min(1024).max(65535).optional() }).optional(),
   /**
@@ -48,15 +50,19 @@ export function projectDefaults(machine: unknown): ProjectDefaults {
 export function readMachineSettings(value: unknown): MachineSettings {
   const parsed = machineSettingsSchema.safeParse(value ?? {});
   if (parsed.success) return parsed.data;
-  const result: MachineSettings = {};
+  // Keep every setting that is valid on its own: one bad value must not reset the others.
+  const result: Record<string, unknown> = {};
   const raw = (value ?? {}) as Record<string, unknown>;
-  const ui = z.string().min(1).safeParse(raw.uiLanguage);
-  if (ui.success) result.uiLanguage = ui.data;
+  for (const [key, schema] of Object.entries(machineSettingsSchema.shape)) {
+    if (key === 'newProject' || raw[key] === undefined) continue;
+    const field = schema.safeParse(raw[key]);
+    if (field.success) result[key] = field.data;
+  }
   const project = (raw.newProject ?? {}) as Record<string, unknown>;
   const settings = settingsSchema.safeParse(project.settings);
   const potentials = z.array(potentialSchema).safeParse(project.potentials);
   if (settings.success || potentials.success) {
-    result.newProject = { ...(settings.success ? { settings: settings.data } : {}), ...(potentials.success ? { potentials: potentials.data } : {}) };
+    (result as MachineSettings).newProject = { ...(settings.success ? { settings: settings.data } : {}), ...(potentials.success ? { potentials: potentials.data } : {}) };
   }
-  return result;
+  return result as MachineSettings;
 }

@@ -2132,6 +2132,7 @@ function MachineDialog() {
   const [potentials, setPotentials] = useState<Potential[]>(initial.potentials);
   const [error, setError] = useState<string | null>(null);
   const [ui, setUi] = useState(machine.uiLanguage ?? '');
+  const [autosave, setAutosave] = useState(machine.autosaveMinutes);
   const use = (defaults: { settings: ProjectSettings; potentials: Potential[] }) => {
     setSettings(structuredClone(defaults.settings));
     setLanguages(defaults.settings.languages.join(', '));
@@ -2140,10 +2141,12 @@ function MachineDialog() {
   const ok = async () => {
     const rest: MachineSettings = { ...machine };
     delete rest.uiLanguage;
+    delete rest.autosaveMinutes;
     const port = Number(mcpPort);
     const next: MachineSettings = {
       ...rest,
       ...(ui ? { uiLanguage: ui } : {}),
+      ...(autosave ? { autosaveMinutes: Math.round(autosave) } : {}),
       newProject: { settings: withLanguages(settings, languages), potentials: potentials.filter((p) => p.name.trim() !== '') },
       ...(store.host.liveStatus ? { mcp: { enabled: mcpEnabled, ...(mcpPort.trim() && Number.isInteger(port) ? { port } : {}) } } : {}),
     };
@@ -2172,6 +2175,9 @@ function MachineDialog() {
             </option>
           ))}
         </select>
+      </Field>
+      <Field label={tr('Autosave after (minutes, empty: off)')}>
+        <DecimalInput positive placeholder={tr('off')} value={autosave} onValue={setAutosave} />
       </Field>
       <p className="hint">{tr('Defaults of this computer. New projects start with these settings and potentials; open projects keep their own (Project settings).')}</p>
       <div className="tabs">
