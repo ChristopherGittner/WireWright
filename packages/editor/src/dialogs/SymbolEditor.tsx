@@ -251,8 +251,13 @@ export function SymbolEditorDialog({ mode, id, initial }: { mode: EditorMode; id
         (e.target as Element).setPointerCapture?.(e.pointerId);
         return setDraft({ start: p, end: p });
       case 'polyline':
-        if (e.detail >= 2) return finishPolyline();
+      {
+        // The second click of a double-click lands on the last point: no extra point (the
+        // double-click itself ends the polyline, see onDoubleClick; pointer events carry no click count).
+        const last = draft?.points?.at(-1);
+        if (last && last[0] === p.x && last[1] === p.y) return;
         return setDraft({ start: draft?.start ?? p, end: p, points: [...(draft?.points ?? []), [p.x, p.y]] });
+      }
       case 'text':
         setGraphics([...graphics, { type: 'text', x: p.x, y: p.y, text: 'Text', size: 2.5 }]);
         setSelection({ kind: 'graphic', index: graphics.length });
@@ -335,6 +340,11 @@ export function SymbolEditorDialog({ mode, id, initial }: { mode: EditorMode; id
   const save = async () => {
     const result = mode === 'symbol' ? symbolDefinitionSchema.safeParse(symbol) : frameDefinitionSchema.safeParse(frame);
     const problems = result.success ? [] : result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+    // The ID is a file name in the library folder (symbols/<id>.json): no spaces, slashes, umlauts.
+    const definitionId = mode === 'symbol' ? symbol.id : frame.id;
+    if (definitionId && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(definitionId)) problems.push(tr('ID: only letters A–Z, digits, ".", "_" and "-" (e.g. company.relay.coil)'));
+    const name = mode === 'symbol' ? symbol.name : frame.name;
+    if (!(typeof name === 'string' ? name : Object.values(name ?? {}).join('')).trim()) problems.push(tr('Name: give the symbol a name'));
     if (mode === 'symbol') {
       const ids = symbol.connections.map((c) => c.id);
       const twice = ids.filter((pin, i) => ids.indexOf(pin) !== i);
@@ -420,6 +430,7 @@ export function SymbolEditorDialog({ mode, id, initial }: { mode: EditorMode; id
             viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
             preserveAspectRatio="xMidYMid meet"
             onPointerDown={onPointerDown}
+            onDoubleClick={() => tool === 'polyline' && finishPolyline()}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onWheel={onWheel}

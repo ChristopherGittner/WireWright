@@ -23,9 +23,33 @@ export class NodeProjectStorage implements ProjectStorage {
     }
   }
 
-  /** Writes to a temporary file first, so a watching editor never sees a half-written file. */
-  async write(path: string, content: string): Promise<void> {
-    const target = this.#resolve(path);
+  readonly #writing = new Map<string, Promise<void>>();
+
+  /**
+   * Writes to a temporary file first, so a watching editor never sees a half-written file.
+   * Writes of the same file run one after the other: the last one called wins.
+   */
+  write(path: string, content: string): Promise<void> {
+    let target: string;
+    try {
+      target = this.#resolve(path);
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+    const previous = this.#writing.get(target) ?? Promise.resolve();
+    const queued = previous.then(() => this.#write(target, content));
+    const settled = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#writing.set(target, settled);
+    void settled.then(() => {
+      if (this.#writing.get(target) === settled) this.#writing.delete(target);
+    });
+    return queued;
+  }
+
+  async #write(target: string, content: string): Promise<void> {
     await mkdir(dirname(target), { recursive: true });
     // Unique per write: two overlapping writes of the same file must not share a temp file.
     const temp = `${target}.${process.pid}.${++tempCounter}.tmp`;

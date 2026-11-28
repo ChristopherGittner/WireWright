@@ -56,7 +56,11 @@ test('lays out a mounting plate: duct, rail and devices snapped onto the rail', 
   // select the power supply, turn it, undo
   await win.locator(`.layout-canvas rect[data-hit="${placed[3]!.id}"]`).click();
   await win.keyboard.press('r');
-  expect((await items(win))[3]!.turned).toBe(true);
+  const turned = (await items(win))[3]!;
+  expect(turned.turned).toBe(true);
+  // turned about its centre: still centred on the rail (y = 140)
+  expect(turned.x + turned.y).toBeCloseTo(placed[3]!.x + placed[3]!.y);
+  expect(turned.y).not.toBe(placed[3]!.y);
   await win.keyboard.press('Control+z');
   expect((await items(win))[3]!.turned).toBeUndefined();
 

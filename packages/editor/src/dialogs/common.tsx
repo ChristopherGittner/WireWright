@@ -46,6 +46,19 @@ export function Modal({
   const close = () => (onCancel ? onCancel() : store.set({ dialog: null }));
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
+  const formRef = useRef<HTMLFormElement>(null);
+  // A dialog opened by a click on the canvas (placing a text or a contact) loses the focus its
+  // field took to the page right after, when the browser handles the mouse press: give it back.
+  useEffect(() => {
+    const form = formRef.current;
+    const intended = form?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const timer = setTimeout(() => {
+      if (!form || form.contains(document.activeElement)) return;
+      const first = intended ?? form.querySelector<HTMLElement>('textarea, input:not([type=checkbox]):not([type=radio]):not([disabled]), select');
+      first?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (escapeRef.current ? escapeRef.current() : store.set({ dialog: null }));
     window.addEventListener('keydown', onKey);
@@ -55,6 +68,7 @@ export function Modal({
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       {/* noValidate: number steps are only for the arrow keys; a value like 1.5 mm² must not block OK. */}
       <form
+        ref={formRef}
         noValidate
         className={full ? 'modal full' : wide ? 'modal wide' : 'modal'}
         onSubmit={(e) => {

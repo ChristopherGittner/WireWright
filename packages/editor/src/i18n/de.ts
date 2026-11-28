@@ -567,6 +567,8 @@ export const de: Record<string, string> = {
   "Save this device as a device definition in the library": "Dieses Betriebsmittel als Gerätedefinition in der Bibliothek speichern",
   "Save to": "Speichern in",
   "Saved": "Gespeichert",
+  "ID: only letters A–Z, digits, \".\", \"_\" and \"-\" (e.g. company.relay.coil)": "ID: nur Buchstaben A–Z, Ziffern, \".\", \"_\" und \"-\" (z. B. firma.relais.spule)",
+  "Name: give the symbol a name": "Name: dem Symbol einen Namen geben",
   "Saved automatically": "Automatisch gespeichert",
   "Autosave after (minutes, empty: off)": "Automatisch speichern nach (Minuten, leer: aus)",
   "off": "aus",

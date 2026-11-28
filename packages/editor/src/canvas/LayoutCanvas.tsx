@@ -192,15 +192,21 @@ export function LayoutCanvas({ pageId }: { pageId: string }) {
     apply({ type: 'deleteLayoutItems', pageId, itemIds: selection }, 'delete');
     setSelection([]);
   };
-  /** Turns devices by 90° and rails/ducts between horizontal and vertical. */
+  /**
+   * Turns devices and cutouts by 90° about their centre (a device on a rail stays on it) and
+   * rails/ducts between horizontal and vertical.
+   */
   const turnSelection = () => {
-    const commands: Command[] = itemsOf(selection).map((item) =>
-      item.kind === 'device'
-        ? { type: 'setLayoutItem', pageId, item: { ...item, turned: !item.turned } }
-        : item.kind === 'cutout'
-          ? { type: 'setLayoutItem', pageId, item: { ...item, width: item.height, height: item.width } }
-          : { type: 'setLayoutItem', pageId, item: { ...item, vertical: !item.vertical } },
-    );
+    // Positions are the top left corner: when width and height swap, it moves by half the difference.
+    const about = (x: number, y: number, width: number, height: number) => ({ x: x + (width - height) / 2, y: y + (height - width) / 2 });
+    const commands: Command[] = itemsOf(selection).map((item) => {
+      if (item.kind === 'device') {
+        const f = layoutFootprint(doc.state, store.library, doc.devices(), item, page.surface);
+        return { type: 'setLayoutItem', pageId, item: { ...item, turned: !item.turned, ...(f.shape === 'round' ? {} : about(item.x, item.y, f.width, f.height)) } };
+      }
+      if (item.kind === 'cutout') return { type: 'setLayoutItem', pageId, item: { ...item, width: item.height, height: item.width, ...about(item.x, item.y, item.width, item.height) } };
+      return { type: 'setLayoutItem', pageId, item: { ...item, vertical: !item.vertical } };
+    });
     if (commands.length) apply(commands, 'turn');
   };
 
