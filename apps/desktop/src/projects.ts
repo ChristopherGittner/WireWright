@@ -91,6 +91,8 @@ export class ProjectFolders {
       }, DEBOUNCE_MS);
     };
     folder.watchers = [watch(folder.storage.root, listener), watch(join(folder.storage.root, 'pages'), listener)];
+    // Without a handler an error (folder deleted or renamed, drive removed) crashes the main process.
+    for (const w of folder.watchers) w.on('error', () => w.close());
   }
 
   close(id: string): void {

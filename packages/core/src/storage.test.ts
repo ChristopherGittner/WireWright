@@ -87,4 +87,17 @@ describe('NodeProjectStorage', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it('keeps the last of two overlapping writes of the same file and accepts names starting with ..', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wirewright-'));
+    try {
+      const storage = new NodeProjectStorage(root);
+      await Promise.all([storage.write('project.json', 'a'), storage.write('project.json', 'b')]);
+      expect(await readFile(join(root, 'project.json'), 'utf8')).toBe('b');
+      await storage.write('..notes.json', '{}');
+      expect(await storage.read('..notes.json')).toBe('{}');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

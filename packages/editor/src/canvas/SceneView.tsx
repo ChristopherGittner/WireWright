@@ -26,29 +26,30 @@ function strokeProps(e: SceneElement) {
 }
 
 export function renderElement(e: SceneElement, key: number, interactiveText: boolean): ReactElement {
-  const common = { key, ...dataProps(e) };
+  const common = dataProps(e);
   switch (e.kind) {
     case 'line':
-      return <line {...common} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} {...strokeProps(e)} pointerEvents="none" />;
+      return <line key={key} {...common} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} {...strokeProps(e)} pointerEvents="none" />;
     case 'polyline': {
       const points = e.points.map((p) => p.join(',')).join(' ');
       const fill = e.fill ?? 'none';
       return e.closed ? (
-        <polygon {...common} points={points} fill={fill} {...strokeProps(e)} pointerEvents="none" />
+        <polygon key={key} {...common} points={points} fill={fill} {...strokeProps(e)} pointerEvents="none" />
       ) : (
-        <polyline {...common} points={points} fill={fill} {...strokeProps(e)} pointerEvents="none" />
+        <polyline key={key} {...common} points={points} fill={fill} {...strokeProps(e)} pointerEvents="none" />
       );
     }
     case 'rect':
-      return <rect {...common} x={e.x} y={e.y} width={e.width} height={e.height} fill={e.fill ?? 'none'} {...strokeProps(e)} pointerEvents="none" />;
+      return <rect key={key} {...common} x={e.x} y={e.y} width={e.width} height={e.height} fill={e.fill ?? 'none'} {...strokeProps(e)} pointerEvents="none" />;
     case 'circle':
-      return <circle {...common} cx={e.cx} cy={e.cy} r={e.r} fill={e.fill ?? 'none'} {...strokeProps(e)} pointerEvents="none" />;
+      return <circle key={key} {...common} cx={e.cx} cy={e.cy} r={e.r} fill={e.fill ?? 'none'} {...strokeProps(e)} pointerEvents="none" />;
     case 'arc':
-      return <path {...common} d={arcPath(e.cx, e.cy, e.r, e.start, e.end)} fill="none" {...strokeProps(e)} pointerEvents="none" />;
+      return <path key={key} {...common} d={arcPath(e.cx, e.cy, e.r, e.start, e.end)} fill="none" {...strokeProps(e)} pointerEvents="none" />;
     case 'text': {
       const clickable = interactiveText && (e.meta?.role === 'text' || e.meta?.role === 'xref');
       return (
         <text
+          key={key}
           {...common}
           x={e.x}
           y={e.y}

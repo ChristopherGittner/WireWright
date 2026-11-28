@@ -2,7 +2,7 @@
 // and printing through IPC (see preload.cts).
 import { scenesToPdf, sheetDestination } from '@wirewright/pdf';
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { machineSettingsSchema, projectDefaults, readMachineSettings, readProjectArchive, type ProjectState } from '@wirewright/core';
 import { NodeProjectStorage } from '@wirewright/core/node';
 import { ToolError } from '@wirewright/mcp-server';
@@ -218,11 +218,18 @@ ipcMain.handle('wirewright:print', async (_event, svgPages: string[]) => {
     .page { width: 420mm; height: 297mm; page-break-after: always; }
     .page svg { width: 420mm; height: 297mm; display: block; }
   </style></head><body>${svgPages.map((svg) => `<div class="page">${svg}</div>`).join('')}</body></html>`;
-  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-  await new Promise<void>((resolve) => {
-    win.webContents.print({ printBackground: true, landscape: true }, () => resolve());
-  });
-  win.destroy();
+  // A file instead of a data: URL, which Chromium limits in length (large projects).
+  const file = join(app.getPath('temp'), `wirewright-print-${process.pid}-${Date.now()}.html`);
+  try {
+    await writeFile(file, html, 'utf8');
+    await win.loadFile(file);
+    await new Promise<void>((resolve) => {
+      win.webContents.print({ printBackground: true, landscape: true }, () => resolve());
+    });
+  } finally {
+    win.destroy();
+    await rm(file, { force: true }).catch(() => undefined);
+  }
 });
 
 // App settings (library folder, recent projects, machine settings) in the user data folder.
@@ -240,15 +247,27 @@ function settingsPath(): string {
 }
 
 async function readSettings(): Promise<Settings> {
+  let text: string;
   try {
-    return JSON.parse(await readFile(settingsPath(), 'utf8')) as Settings;
+    text = await readFile(settingsPath(), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+  try {
+    return JSON.parse(text) as Settings;
   } catch {
+    // Keep the damaged file for the user instead of overwriting it with the next change.
+    await copyFile(settingsPath(), `${settingsPath()}.broken-${Date.now()}`).catch(() => undefined);
     return {};
   }
 }
 
+/** Written to a temporary file first, so a crash never leaves a half-written settings file. */
 async function writeSettings(settings: Settings): Promise<void> {
-  await writeFile(settingsPath(), JSON.stringify(settings, null, 2), 'utf8');
+  const temp = `${settingsPath()}.tmp`;
+  await writeFile(temp, JSON.stringify(settings, null, 2), 'utf8');
+  await rename(temp, settingsPath());
 }
 
 /** Read-modify-write of the settings, one at a time. */
@@ -335,18 +354,26 @@ const liveSession = new LiveSession({
 });
 let liveServer: LiveMcpServer | undefined;
 
-async function mcpToken(): Promise<string> {
-  const token = (await readSettings()).mcpToken;
-  if (token) return token;
-  const created = randomBytes(24).toString('base64url');
-  await updateSettings((s) => ({ ...s, mcpToken: created }));
-  return created;
+/** The token is created once, inside the settings queue: callers at startup must all get the same one. */
+let mcpTokenPromise: Promise<string> | undefined;
+function mcpToken(): Promise<string> {
+  mcpTokenPromise ??= (async () => {
+    let token = '';
+    await updateSettings((s) => {
+      token = s.mcpToken ?? randomBytes(24).toString('base64url');
+      return s.mcpToken ? s : { ...s, mcpToken: token };
+    });
+    return token;
+  })();
+  mcpTokenPromise.catch(() => (mcpTokenPromise = undefined));
+  return mcpTokenPromise;
 }
 
 /** Starts, restarts or stops the live MCP server as the machine settings say. */
 async function applyLiveMode(): Promise<void> {
   const mcp = readMachineSettings((await readSettings()).machine).mcp;
-  liveServer ??= new LiveMcpServer(liveSession, await mcpToken());
+  const token = await mcpToken();
+  liveServer ??= new LiveMcpServer(liveSession, token);
   if (mcp?.enabled) await liveServer.start(mcp.port ?? DEFAULT_MCP_PORT);
   else await liveServer.stop();
 }
