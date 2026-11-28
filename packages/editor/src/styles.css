@@ -617,9 +617,16 @@ select {
 .modal-buttons {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 8px;
   padding: 10px 18px 14px;
   border-top: 1px solid var(--border);
+}
+
+.modal-error {
+  flex: 1;
+  color: var(--error);
+  font-size: 12px;
 }
 
 .field {

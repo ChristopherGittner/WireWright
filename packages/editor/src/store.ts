@@ -597,11 +597,33 @@ export class EditorStore {
   }
 
   undo(): void {
-    if (this.#state.doc?.undo()) this.set({ version: this.#state.version + 1, dirty: true, selection: this.#validSelection() });
+    this.#history((doc) => doc.undo());
   }
 
   redo(): void {
-    if (this.#state.doc?.redo()) this.set({ version: this.#state.version + 1, dirty: true, selection: this.#validSelection() });
+    this.#history((doc) => doc.redo());
+  }
+
+  /**
+   * Undo/redo. A page that comes back (undone delete) is shown; when the open page goes away
+   * (undone creation), its neighbour in the page list is shown instead.
+   */
+  #history(step: (doc: ProjectDocument) => boolean): void {
+    const doc = this.#state.doc;
+    if (!doc) return;
+    const before = doc.state.project.pages;
+    if (!step(doc)) return;
+    const pages = doc.state.project.pages;
+    const restored = pages.find((id) => !before.includes(id));
+    const current = this.#state.sheet;
+    let sheet = current;
+    if (restored) sheet = { pageId: restored, sheet: 0 };
+    else if (current && !doc.state.pages[current.pageId]) {
+      const at = before.indexOf(current.pageId);
+      const neighbour = before.slice(0, at).reverse().find((id) => doc.state.pages[id]) ?? pages[0];
+      sheet = neighbour ? { pageId: neighbour, sheet: 0 } : null;
+    }
+    this.set({ version: this.#state.version + 1, dirty: true, sheet, selection: sheet === current ? this.#validSelection() : { items: [] } });
   }
 
   #validSelection(): Selection {

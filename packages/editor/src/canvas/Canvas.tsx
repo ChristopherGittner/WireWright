@@ -912,13 +912,18 @@ function InlineEditor({ svg, scene }: { svg: SVGSVGElement | null; scene: Scene 
   pt.y = anchor.y1;
   const screen = ctm ? pt.matrixTransform(ctm) : { x: 0, y: 0 };
 
-  const commit = () => {
+  /** Applies the text; false (editor stays open with the text) when it is refused, e.g. an invalid tag. */
+  const apply = (): boolean => {
     try {
       const commands = fieldCommands(doc.state, page, item, edit.field, value, store.library, language);
-      store.apply(commands, 'edit text');
+      return store.apply(commands, 'edit text') !== null;
     } catch (error) {
       store.notify((error as Error).message, true);
+      return false;
     }
+  };
+  const commit = () => {
+    apply();
     store.set({ inlineEdit: null });
   };
 
@@ -933,11 +938,11 @@ function InlineEditor({ svg, scene }: { svg: SVGSVGElement | null; scene: Scene 
       onKeyDown={(e) => {
         e.stopPropagation();
         if (insertBreak(e)) return;
-        if (e.key === 'Enter') commit();
+        if (e.key === 'Enter' && apply()) store.set({ inlineEdit: null });
         if (e.key === 'Escape') store.set({ inlineEdit: null });
         if (e.key === 'Tab') {
           e.preventDefault();
-          commit();
+          if (!apply()) return;
           const fields = [...new Set(scene.elements.filter((x) => x.kind === 'text' && x.meta?.itemId === item.id && x.meta.role === 'text').map((x) => x.meta!.field!))];
           const next = fields[(fields.indexOf(edit.field) + 1) % fields.length];
           if (next) store.set({ inlineEdit: { itemId: item.id, field: next }, selection: { items: [item.id], text: { itemId: item.id, field: next } } });

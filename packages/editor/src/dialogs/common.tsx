@@ -39,6 +39,10 @@ export function Modal({
   onEscape?: () => void;
 }) {
   const store = useStore();
+  // Errors (e.g. a tag that already exists) show in the dialog too: the status bar is behind the backdrop.
+  const message = useEditor((s) => s.message);
+  const [before] = useState(message);
+  const error = message?.error && message !== before ? message.text : null;
   const close = () => (onCancel ? onCancel() : store.set({ dialog: null }));
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
@@ -65,6 +69,11 @@ export function Modal({
         <h3>{title}</h3>
         <div className="modal-body">{children}</div>
         <div className="modal-buttons">
+          {error && (
+            <span className="modal-error" role="alert">
+              {error}
+            </span>
+          )}
           <button type="button" onClick={close}>
             {onOk ? tr('Cancel') : tr('Close')}
           </button>
