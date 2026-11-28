@@ -1104,6 +1104,24 @@ function setItemProperties(draft: DraftState, cmd: CommandOf<'setItemProperties'
     if (cmd.links === null) delete item.links;
     else item.links = cmd.links;
   }
+  if (cmd.borderPins || cmd.links) checkBorderPins(item);
+}
+
+/** Border pins lie on the box outline; pin links name existing border pins. */
+function checkBorderPins(item: Item): void {
+  const pins = item.borderPins ?? [];
+  for (const pin of pins) {
+    const length = pin.side === 'left' || pin.side === 'right' ? item.height : item.width;
+    if (length !== undefined && (pin.offset < 0 || pin.offset > length)) {
+      throw commandError('Pin {pin}: offset {offset} mm is outside the box side (0 to {length} mm)', { pin: pin.designation || pin.id, offset: String(pin.offset), length: String(length) });
+    }
+  }
+  const ids = new Set(pins.map((p) => p.id));
+  for (const group of item.links ?? []) {
+    for (const id of group) {
+      if (!ids.has(id)) throw commandError('Pin link names an unknown pin "{pin}"', { pin: id });
+    }
+  }
 }
 
 /**

@@ -209,4 +209,11 @@ describe('device boxes', () => {
     doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_box', links: [['p1', 'p2']] });
     expect(potential(doc, 'i_box:p2')).toEqual({ name: 'L1' });
   });
+
+  it('refuses border pins off the outline and links to unknown pins', () => {
+    const { doc, pageId } = setup(box);
+    expect(() => doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_box', borderPins: [{ id: 'p1', side: 'left', offset: 100, designation: 'L' }] })).toThrow(/outside the box side/);
+    expect(() => doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_box', links: [['p1', 'p9']] })).toThrow(/unknown pin "p9"/);
+    expect(() => doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_box', borderPins: [{ id: 'p1', side: 'top', offset: 80, designation: 'L' }] })).not.toThrow();
+  });
 });

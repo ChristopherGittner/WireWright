@@ -399,6 +399,8 @@ export const de: Record<string, string> = {
   "One conductor has several wire numbers: {numbers}": "Ein Leiter hat mehrere Drahtnummern: {numbers}",
   "Only cards without address": "Nur Karten ohne Adresse",
   "Only device boxes have border pins": "Nur Geräteboxen haben Randanschlüsse",
+  "Pin {pin}: offset {offset} mm is outside the box side (0 to {length} mm)": "Anschluss {pin}: Abstand {offset} mm liegt außerhalb der Boxseite (0 bis {length} mm)",
+  "Pin link names an unknown pin \"{pin}\"": "Anschlussverbindung nennt einen unbekannten Anschluss \"{pin}\"",
   "Only device boxes have editable pin links": "Nur Geräteboxen haben bearbeitbare Anschlussverbindungen",
   "Only missing ({count})": "Nur fehlende ({count})",
   "Open": "Öffnen",
