@@ -1,6 +1,7 @@
-import { createProjectState, MemoryProjectStorage, projectDefaults, readMachineSettings, readProjectArchive, saveProject, type MachineSettings, type ProjectStorage } from '@wirewright/core';
+import { createProjectState, MemoryProjectStorage, projectDefaults, projectExists, readMachineSettings, readProjectArchive, saveProject, type MachineSettings, type ProjectStorage } from '@wirewright/core';
 import { createDemoProject, createStandardLibrary } from '@wirewright/library';
 import type { OpenedProject, ProjectHost } from '../host.js';
+import { tr } from '../i18n.js';
 
 // File System Access API (Chromium). Declared here because TypeScript's DOM
 // types do not include the picker yet.
@@ -111,6 +112,11 @@ export function createBrowserHost(): ProjectHost {
     },
     async newProject() {
       const project = await pickFolder();
+      // Never write a fresh project.json over a project that is already there.
+      if (project && (await projectExists(project.storage))) {
+        alert(tr('"{path}" already contains a project.', { path: project.name }));
+        return null;
+      }
       if (project) await saveProject(project.storage, createProjectState({ name: project.name, ...projectDefaults(loadMachine()) }));
       return project;
     },
