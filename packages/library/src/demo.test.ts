@@ -55,8 +55,8 @@ describe('demo project', () => {
     expect(sheets.find((s) => s.pageId === 'p_terminals')?.rows?.[4]?.internal).toBe('=FB+CAB1-4A1:1');
     expect(sheets.find((s) => s.pageId === 'p_terminals')?.rows?.slice(5).map((r) => r.bridge)).toEqual(['0V', '0V', '0V']);
     // The bridge carries 0V to the terminals not wired to the rail.
-    // Terminal targets are the devices wired to the terminal, not the whole 0V rail.
-    expect(sheets.find((s) => s.pageId === 'p_terminals')?.rows?.[5]).toMatchObject({ external: '', internal: '' });
+    // Terminal targets are the devices wired to the terminal, or the potential point it is drawn to, not the whole 0V rail.
+    expect(sheets.find((s) => s.pageId === 'p_terminals')?.rows?.[5]).toMatchObject({ external: '', internal: '0V' });
     const x43 = doc.terminals().strips.find((s) => s.device === '=FB+CAB1-X4')!.terminals[2]!;
     expect(doc.connectivity().potentialOf.get(`${x43.itemId}:2`)).toMatchObject({ name: '0V' });
   });

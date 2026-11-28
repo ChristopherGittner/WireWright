@@ -113,7 +113,14 @@ export function buildTerminalStrips(state: ProjectState, library: Library, devic
     const def = entry && library.symbol(entry.item.symbol);
     return def !== undefined && def.defaultRole !== 'none';
   };
-  /** Device pins reached from a terminal pin along conductors, through connection symbols. */
+  /** The potential a potential point (L1, 24V) or earth symbol (PE) stands for; it is a target of its own. */
+  const potentialName = (itemId: string): string | undefined => {
+    const entry = items.get(itemId);
+    const fn = entry && library.symbol(entry.item.symbol)?.function;
+    const name = typeof entry?.item.props?.name === 'string' && entry.item.props.name !== '' ? entry.item.props.name : undefined;
+    return fn === 'connection.potential' ? name : fn === 'connection.earth' ? (name ?? 'PE') : undefined;
+  };
+  /** Device pins (and potential points) reached from a terminal pin along conductors, through connection symbols. */
   const wiredTo = (start: string, itemId: string): string[] => {
     const seen = new Set([start]);
     const queue = [start];
@@ -124,7 +131,7 @@ export function buildTerminalStrips(state: ProjectState, library: Library, devic
         seen.add(next);
         const point = connectivity.points.get(next);
         if (!point || point.itemId === itemId) continue;
-        if (isDevice(point.itemId)) {
+        if (isDevice(point.itemId) || potentialName(point.itemId) !== undefined) {
           if (!point.inner) found.push(next);
         } else queue.push(next);
       }
@@ -164,9 +171,11 @@ export function buildTerminalStrips(state: ProjectState, library: Library, devic
           for (const key of wiredTo(`${item.id}:${pin}`, item.id)) {
             const point = connectivity.points.get(key)!;
             const target = items.get(point.itemId)!;
-            const label = pinLabel(target.page, target.item, point, library);
+            // A potential (L1, 24V, PE) is named as the target and counts as inside the cabinet.
+            const potential = potentialName(point.itemId);
+            const label = potential ?? pinLabel(target.page, target.item, point, library);
             const location = effectiveTag(target.page, target.item, library).location;
-            const side = location === strip.location ? info.internal : info.external;
+            const side = potential !== undefined || location === strip.location ? info.internal : info.external;
             if (!side.includes(label)) side.push(label);
           }
         }

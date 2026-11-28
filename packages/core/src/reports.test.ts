@@ -114,9 +114,15 @@ describe('report rows', () => {
     ]);
   });
 
+  it('wire list: a conductor from a device to a potential point ends at the potential', () => {
+    const rows = reportRows('wireList', project().reportContext());
+    // L1 → -X1:1: the terminal and the potential L1
+    expect(rows.find((r) => r.from === '=SG+10-X1:1' || r.to === '=SG+10-X1:1')).toMatchObject({ from: '=SG+10-X1:1', to: 'L1' });
+  });
+
   it('terminal list: internal and external targets of each terminal', () => {
     const rows = reportRows('terminalList', project().reportContext());
-    expect(rows).toEqual([{ strip: '=SG+10-X1', terminal: '1', external: '', internal: '=SG+10-K10:13', bridge: '', page: '=SG+10/5.3' }]);
+    expect(rows).toEqual([{ strip: '=SG+10-X1', terminal: '1', external: '', internal: 'L1, =SG+10-K10:13', bridge: '', page: '=SG+10/5.3' }]);
   });
 
   it('CSV export with localized headers', () => {

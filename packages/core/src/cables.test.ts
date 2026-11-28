@@ -145,7 +145,7 @@ describe('wires', () => {
   it('wire list and cable diagram rows', () => {
     const { doc } = cableProject();
     const ctx = doc.reportContext();
-    expect(reportRows('wireList', ctx)[0]).toEqual({ number: '5.3.1', from: '', to: '', color: 'BN', crossSection: '1,5 mm²', potential: 'L1', cable: '=SG+10-W1:1' });
+    expect(reportRows('wireList', ctx)[0]).toEqual({ number: '5.3.1', from: 'L1', to: '', color: 'BN', crossSection: '1,5 mm²', potential: 'L1', cable: '=SG+10-W1:1' });
     expect(reportRows('cableDiagram', ctx).map((r) => [r.core, r.color, r.wire, r.to])).toEqual([
       ['1', 'BN', '5.3.1', ''],
       ['2', 'BK', '5.3.2', ''],

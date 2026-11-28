@@ -21,7 +21,7 @@ describe('terminal strips', () => {
     const strip = doc.terminals().strips[0]!;
     expect(strip.device).toBe('=SG+CAB-X1');
     expect(strip.terminals.map((t) => [t.designation, t.bridge, t.internal, t.external])).toEqual([
-      ['2', 'A', [], ['=SG+FIELD-S1:1']],
+      ['2', 'A', ['L1'], ['=SG+FIELD-S1:1']],
       ['3', 'A', ['=SG+CAB-K1:1'], []],
       ['PE', undefined, [], []],
     ]);

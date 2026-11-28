@@ -409,7 +409,7 @@ describe('Wirewright MCP server', () => {
       ['GNYE', '1.3.3'],
     ]);
     const numbered = await ok('number_wires', {});
-    expect(numbered).toEqual([{ number: '1.3.1', ends: [] }]);
+    expect(numbered).toEqual([{ number: '1.3.1', ends: ['L1'] }]);
     const wires = await ok('get_wires');
     expect(wires[0]).toMatchObject({ number: '1.3.1', color: 'BN', crossSection: 1.5, potential: 'L1', numberSource: 'marker' });
 

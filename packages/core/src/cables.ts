@@ -286,12 +286,20 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
   }
 
   const ends = new Map<string, Set<string>>();
+  /** Potential points (L1, 24V) and earth symbols a conductor is drawn to. */
+  const potentialEnds = new Map<string, Set<string>>();
   for (const [key, net] of connectivity.netOf) {
     if (!first.has(net)) continue;
     const point = connectivity.points.get(key);
     const entry = point && !point.inner ? items.get(point.itemId) : undefined;
     const def = entry && resolveSymbol(entry.item, library);
-    if (!entry || !def || def.defaultRole === 'none') continue;
+    if (!entry || !def) continue;
+    if (def.function === 'connection.potential' || def.function === 'connection.earth') {
+      const name = typeof entry.item.props?.name === 'string' && entry.item.props.name !== '' ? entry.item.props.name : def.function === 'connection.earth' ? 'PE' : undefined;
+      if (name !== undefined) potentialEnds.set(net, (potentialEnds.get(net) ?? new Set<string>()).add(name));
+      continue;
+    }
+    if (def.defaultRole === 'none') continue;
     const label = pinLabel(entry.page, entry.item, point!, library);
     const list = ends.get(net);
     if (list) list.add(label);
@@ -350,7 +358,8 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
       numberSource: stored.has(net) ? 'marker' : 'derived',
       pageId: p.pageId,
       column,
-      ends: [...(ends.get(net) ?? [])],
+      // A conductor from a device to a potential point ends at the potential (L1, PE).
+      ends: ((devicesEnds) => (devicesEnds.length < 2 ? [...devicesEnds, ...(potentialEnds.get(net) ?? [])] : devicesEnds))([...(ends.get(net) ?? [])]),
       color: marker?.color ?? inCable?.core.color ?? potentialWire?.color ?? settings.defaultWire.color,
       crossSection: marker?.crossSection ?? inCable?.core.crossSection ?? inCable?.cable.cable.crossSection ?? potentialWire?.crossSection ?? settings.defaultWire.crossSection,
       ...(potential ? { potential } : {}),
