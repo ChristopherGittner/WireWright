@@ -139,6 +139,10 @@ project" copies the current project's settings and potentials; "Built-in
 defaults" returns to Wirewright's own. The desktop app stores them in
 `settings.json` in its user data folder, the browser in local storage.
 
+**Autosave** (Machine settings): with a number of minutes, the open project is
+saved that long after its first unsaved change; it waits while a dialog, an
+inline edit or a macro is open. Empty: off (the default).
+
 **Software language** (also in Machine settings): the language of the
 editor's own texts – English or German; "Like the operating system" uses the
 system language when it is available, English otherwise. It is separate from
@@ -349,7 +353,10 @@ what a symbol is used for, e.g. "Motor 1 rechts".
 - **I/O point properties:** the card channel it shows.
 - **PLC button:** number start addresses (only missing / all / selected
   cards; optional step between card starts, e.g. 10 for I0.0, I10.0, I20.0) and export the I/O list (CSV), TIA Portal tag table, Codesys GVL or
-  GX Works3 labels.
+  GX Works3 labels. TIA takes tag names as they are; for Codesys and GX Works3
+  names are written as IEC identifiers (umlauts spelled out, other characters
+  as `_`: `Förderband -B1` → `Foerderband_B1`). The Issues panel warns about
+  names the PLC family does not accept.
 - **PLC tab:** the PLCs with their cards (by slot) and each card's channels
   with address, function and where they are drawn. Cards belong to the
   project, drawn or not (cards are added with ⊞, see below). A card not drawn yet is marked ● orange ("not drawn"); drag it onto a
@@ -495,6 +502,7 @@ takes it back. Acknowledgements are saved in the project (`acknowledged` in
 | Print (desktop) | The same dialog without location; A3 landscape |
 | SVG (browser) | The same dialog; one SVG download per sheet |
 | CSV | Current report page as CSV (`;` separated, UTF-8) |
+| Excel | Current report page as `.xlsx`; every cell is text, so Excel keeps tags like `-K1` or `=FB+CAB1` instead of reading them as formulas |
 
 When the project files change on disk (another program, git, or an AI
 through MCP), the editor reloads them. If you have unsaved changes, it asks
