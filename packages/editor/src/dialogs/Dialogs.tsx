@@ -2692,8 +2692,9 @@ function PartsDialog({ select }: { select?: string | undefined }) {
     if (shared && store.host.saveToSharedLibrary) {
       try {
         await store.host.saveToSharedLibrary(part);
+        await store.loadSharedLibrary();
       } catch (error) {
-        return store.notify(tr('Could not save to the library folder: {error}', { error: (error as Error).message }), true);
+        return store.notify(tr('Saved in the project, but not in the library folder: {error}', { error: (error as Error).message }), true);
       }
     }
     setEdit(part);
@@ -2963,8 +2964,9 @@ function SaveDeviceDialog({ device }: { device: string }) {
     if (shared && store.host.saveToSharedLibrary) {
       try {
         await store.host.saveToSharedLibrary(def);
+        await store.loadSharedLibrary();
       } catch (error) {
-        store.notify(tr('Could not save to the library folder: {error}', { error: (error as Error).message }), true);
+        store.notify(tr('Saved in the project, but not in the library folder: {error}', { error: (error as Error).message }), true);
         return;
       }
     }
@@ -3025,8 +3027,9 @@ function SaveMacroDialog() {
     if (shared && store.host.saveToSharedLibrary) {
       try {
         await store.host.saveToSharedLibrary(macro);
+        await store.loadSharedLibrary();
       } catch (error) {
-        store.notify(tr('Could not save to the library folder: {error}', { error: (error as Error).message }), true);
+        store.notify(tr('Saved in the project, but not in the library folder: {error}', { error: (error as Error).message }), true);
         return;
       }
     }

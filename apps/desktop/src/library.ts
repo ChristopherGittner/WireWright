@@ -94,10 +94,9 @@ export async function saveLibraryEntry(folder: string, entry: LibraryEntry): Pro
           : kind === 'symbols'
             ? symbolDefinitionSchema.parse(entry)
             : partDefinitionSchema.parse(entry);
-  const name = def.id.replace(/[^A-Za-z0-9._-]+/g, '_');
   const dir = join(folder, kind);
   await mkdir(dir, { recursive: true });
-  const target = join(dir, `${name}.json`);
+  const target = (await fileFor(dir, def.id, true))!;
   const content = kind === 'symbols' || kind === 'frames' ? { [kind]: [def] } : def;
   await writeFile(`${target}.tmp`, JSON.stringify(content, null, 2) + '\n', 'utf8');
   await rename(`${target}.tmp`, target);
@@ -106,7 +105,8 @@ export async function saveLibraryEntry(folder: string, entry: LibraryEntry): Pro
 
 /** Removes a device definition or macro (`devices/<id>.json`, `macros/<id>.json`) from the library folder. */
 export async function deleteLibraryEntry(folder: string, kind: 'devices' | 'macros', id: string): Promise<boolean> {
-  const target = join(folder, kind, `${id.replace(/[^A-Za-z0-9._-]+/g, '_')}.json`);
+  const target = await fileFor(join(folder, kind), id, false);
+  if (!target) return false;
   try {
     await unlink(target);
     return true;
@@ -114,4 +114,41 @@ export async function deleteLibraryEntry(folder: string, kind: 'devices' | 'macr
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw error;
   }
+}
+
+/**
+ * The file of the entry `id` in `dir`: `<id>.json` with unsafe characters replaced. IDs that only
+ * differ in those characters, or in case (Windows and macOS folders ignore case), would share a
+ * file and overwrite each other, so a name taken by another entry gets `~2`, `~3` … appended.
+ * With `free`, the first name that is unused or already holds `id`; otherwise only the latter.
+ */
+async function fileFor(dir: string, id: string, free: boolean): Promise<string | undefined> {
+  const base = id.replace(/[^A-Za-z0-9._-]+/g, '_');
+  const taken = new Map<string, string>();
+  try {
+    for (const name of await readdir(dir)) taken.set(name.toLowerCase(), name);
+  } catch {
+    // No folder yet: every name is free.
+  }
+  for (let n = 1; ; n++) {
+    const name = `${base}${n === 1 ? '' : `~${n}`}.json`;
+    const existing = taken.get(name.toLowerCase());
+    if (existing === undefined) return free ? join(dir, name) : undefined;
+    const file = join(dir, existing);
+    if ((await entryId(file)) === id) return file;
+  }
+}
+
+/** The ID of the one definition in a library file (bare, or as `{ "symbols": [ … ] }`). */
+async function entryId(file: string): Promise<string | undefined> {
+  try {
+    const raw = JSON.parse(await readFile(file, 'utf8')) as { id?: unknown } & Record<string, unknown>;
+    if (typeof raw.id === 'string') return raw.id;
+    for (const list of Object.values(raw)) {
+      if (Array.isArray(list) && list.length === 1 && typeof (list[0] as { id?: unknown })?.id === 'string') return (list[0] as { id: string }).id;
+    }
+  } catch {
+    // Unreadable: not this entry.
+  }
+  return undefined;
 }

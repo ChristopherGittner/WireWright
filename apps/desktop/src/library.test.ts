@@ -60,4 +60,24 @@ describe('shared library folder', () => {
     expect(content.problems?.[0]).toMatch(/broken\.json/);
     expect(content.parts).toHaveLength(1);
   });
+
+  it('gives entries whose IDs share a file name their own files', async () => {
+    const a = await saveLibraryEntry(folder, { id: 'Finder:40.52', manufacturer: 'Finder', partNumber: '40.52' });
+    const b = await saveLibraryEntry(folder, { id: 'Finder 40.52', manufacturer: 'Finder', partNumber: '40.52', erpNumber: 'B' });
+    const c = await saveLibraryEntry(folder, { id: 'finder:40.52', manufacturer: 'finder', partNumber: '40.52' });
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect(b).toMatch(/Finder_40\.52~2\.json$/);
+    // Saving again replaces the entry's own file.
+    expect(await saveLibraryEntry(folder, { id: 'Finder 40.52', manufacturer: 'Finder', partNumber: '40.52', erpNumber: 'B2' })).toBe(b);
+    expect((await loadLibraryFolder(folder)).parts?.map((p) => p.id).sort()).toEqual(['Finder 40.52', 'Finder:40.52', 'finder:40.52']);
+  });
+
+  it('deletes the file that holds the entry, not one sharing its name', async () => {
+    const macro = (id: string) => ({ id, name: id, items: [{ id: 'i_lamp', symbol: 'own.lamp', x: 0, y: 0, rotation: 0 as const, mirror: false }] });
+    await saveLibraryEntry(folder, macro('own:m'));
+    await saveLibraryEntry(folder, macro('own m'));
+    expect(await deleteLibraryEntry(folder, 'macros', 'own m')).toBe(true);
+    expect((await loadLibraryFolder(folder)).macros?.map((m) => m.id)).toEqual(['own:m']);
+    expect(await deleteLibraryEntry(folder, 'macros', 'own m')).toBe(false);
+  });
 });

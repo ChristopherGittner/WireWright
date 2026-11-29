@@ -358,8 +358,9 @@ export function SymbolEditorDialog({ mode, id, initial }: { mode: EditorMode; id
     if (shared && store.host.saveToSharedLibrary) {
       try {
         await store.host.saveToSharedLibrary(definition);
+        await store.loadSharedLibrary();
       } catch (error) {
-        return store.notify(tr('Could not save to the library folder: {error}', { error: (error as Error).message }), true);
+        return store.notify(tr('Saved in the project, but not in the library folder: {error}', { error: (error as Error).message }), true);
       }
     }
     store.notify(tr('Saved {name} to the library', { name: definition.id }));

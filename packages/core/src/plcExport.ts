@@ -75,7 +75,8 @@ export function exportPlc(ctx: ReportContext, stationName: string, format: PlcEx
     case 'codesys':
       return { fileName: `${base}.gvl.txt`, mimeType: 'text/plain', content: codesysGvl(ctx, s, language) };
     case 'gxworks3':
-      return { fileName: `${base}-labels.csv`, mimeType: 'text/csv', content: gxWorks3Labels(ctx, s, language) };
+      // Tab separated: GX Works3 imports it as "tab-delimited text" (.txt); as .csv it would split at commas.
+      return { fileName: `${base}-labels.txt`, mimeType: 'text/plain', content: gxWorks3Labels(ctx, s, language) };
   }
 }
 

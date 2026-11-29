@@ -145,6 +145,7 @@ export const de: Record<string, string> = {
   "\"{path}\" already contains a project.": "„{path}“ enthält bereits ein Projekt.",
   "There are unsaved changes. Discard them and open another project?": "Es gibt ungespeicherte Änderungen. Verwerfen und ein anderes Projekt öffnen?",
   "Could not save to the library folder: {error}": "Speichern im Bibliotheksordner fehlgeschlagen: {error}",
+  "Saved in the project, but not in the library folder: {error}": "Im Projekt gespeichert, aber nicht im Bibliotheksordner: {error}",
   "Counter (-K1, -K2 …)": "Zähler (-K1, -K2 …)",
   "Create": "Erstellen",
   "Created by": "Erstellt von",

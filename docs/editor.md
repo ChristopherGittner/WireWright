@@ -376,7 +376,7 @@ what a symbol is used for, e.g. "Motor 1 rechts".
   of a PLC opens address numbering for it.
 - **Import tag names** (PLC dialog, "Import…"): reads the tag names of a
   PLC back from its project – TIA Portal tag table (.xlsx), Codesys GVL,
-  GX Works3 global labels (tab separated) or Wirewright's I/O list (CSV) –
+  GX Works3 global labels (tab-separated `.txt`) or Wirewright's I/O list (CSV) –
   and matches the rows to the PLC's channels by address (`%E8.1` matches
   `I8.1`; `%` and leading zeros do not matter). Optionally the comments
   become the channels' functions in the display language. A review lists
