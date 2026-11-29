@@ -123,6 +123,11 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Escape') close();
+            // Ctrl+K again: start a new search (the old text is selected, typing replaces it).
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+              e.preventDefault();
+              e.currentTarget.select();
+            }
             else if (e.key === 'ArrowDown') {
               e.preventDefault();
               setActive((a) => Math.min(a + 1, results.length - 1));

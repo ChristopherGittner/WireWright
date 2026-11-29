@@ -147,5 +147,9 @@ export function mountingPlateRows(state: ProjectState, library: Library, devices
       rows.push({ page: where, kind: f.device ?? '?', designation: f.part ?? '', size: `${size}${f.fromPart ? '' : ' *'}`, quantity: '1' });
     }
   }
+  // What the star means, once at the end.
+  if (rows.some((r) => r.size?.endsWith(' *'))) {
+    rows.push({ page: '', kind: '*', designation: word({ de: 'Maße angenommen: keine Maße im Artikelstamm', en: 'Size assumed: no dimensions in the parts database' }), size: '', quantity: '' });
+  }
   return rows;
 }

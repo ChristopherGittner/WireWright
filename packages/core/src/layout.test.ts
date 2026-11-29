@@ -43,6 +43,7 @@ describe('cabinet layout', () => {
       { page: '/10', kind: 'Kabelkanal', designation: '40 mm', size: '560 mm', quantity: '1' },
       { page: '/10', kind: '=SG+10-K1', designation: 'Finder 40.52', size: '15,5 × 78 mm', quantity: '1' },
       { page: '/10', kind: '=SG+10-K2', designation: 'ACME X', size: '90 × 45 mm *', quantity: '1' },
+      { page: '', kind: '*', designation: 'Maße angenommen: keine Maße im Artikelstamm', size: '', quantity: '' },
     ]);
     // one sheet like a schematic page
     expect(doc.sheets().sheets.find((s) => s.pageId === 'p_plate')).toMatchObject({ sheetCount: 1 });
