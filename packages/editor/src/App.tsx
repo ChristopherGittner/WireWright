@@ -515,6 +515,13 @@ function useKeyboard(store: EditorStore, setTab: (t: Tab) => void) {
       if (key === 'r') return void store.apply({ type: 'rotateItems', pageId: page.id, itemIds: s.selection.items, rotation: 90 }, 'rotate');
       if (key === 'm') return void store.apply({ type: 'mirrorItems', pageId: page.id, itemIds: s.selection.items }, 'mirror');
       if (e.key === 'Delete' || e.key === 'Backspace') return void store.apply({ type: 'deleteItems', pageId: page.id, itemIds: s.selection.items }, 'delete');
+      // Arrows move the selection one grid step (Shift: five steps); wires follow as when dragging.
+      const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
+      if (arrow) {
+        e.preventDefault();
+        const step = s.grid * (e.shiftKey ? 5 : 1);
+        return void store.apply({ type: 'moveItems', pageId: page.id, itemIds: s.selection.items, dx: arrow[0] * step, dy: arrow[1] * step }, 'move');
+      }
       if (e.key === 'F2') {
         e.preventDefault();
         const text = s.selection.text;

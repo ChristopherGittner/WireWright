@@ -87,7 +87,7 @@ export function applyCommand(draft: DraftState, command: Command, ctx: ApplyCont
     case 'setProjectSettings':
       return setProjectSettings(draft, command);
     case 'setPotentials':
-      return setPotentials(draft, command);
+      return setPotentials(draft, command, ctx);
     case 'setMedia':
       return setMedia(draft, command);
     case 'addRevision':
@@ -256,13 +256,28 @@ function setProjectSettings(draft: DraftState, cmd: CommandOf<'setProjectSetting
   }
 }
 
-function setPotentials(draft: DraftState, cmd: CommandOf<'setPotentials'>): void {
+function setPotentials(draft: DraftState, cmd: CommandOf<'setPotentials'>, ctx: ApplyContext): void {
   const names = new Set<string>();
   for (const p of cmd.potentials) {
     if (names.has(p.name)) throw commandError('Potential "{name}" is defined twice', { name: p.name });
     names.add(p.name);
   }
   draft.project.potentials = cmd.potentials;
+  const rename = new Map(Object.entries(cmd.renames ?? {}).filter(([from, to]) => from !== to));
+  if (rename.size === 0) return;
+  // The drawing names potentials by text: potential points, potential definition points, pins with a fixed potential.
+  const named = new Set(['connection.potential', 'connection.potentialDefinition']);
+  for (const page of Object.values(draft.pages)) {
+    if (page.type !== 'schematic') continue;
+    for (const item of page.items) {
+      const name = item.props?.name;
+      if (typeof name === 'string' && rename.has(name) && named.has(ctx.library.symbol(item.symbol)?.function ?? '')) item.props!.name = rename.get(name)!;
+      for (const [pin, potential] of Object.entries(item.pinPotentials ?? {})) {
+        const to = rename.get(potential);
+        if (to !== undefined) item.pinPotentials![pin] = to;
+      }
+    }
+  }
 }
 
 function createLayoutPage(draft: DraftState, cmd: CommandOf<'createLayoutPage'>, ctx: ApplyContext): void {

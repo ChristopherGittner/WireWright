@@ -1790,14 +1790,19 @@ function ProjectDialog() {
   const [settings, setSettings] = useState<ProjectSettings>(project.settings);
   const [languages, setLanguages] = useState(project.settings.languages.join(', '));
   const [description, setDescription] = useState(() => texts(project.description, project.settings.languages));
-  const [potentials, setPotentials] = useState<Potential[]>(project.potentials);
+  // `from`: the name when the dialog opened, so the potential points on the pages follow a rename.
+  const [potentials, setPotentials] = useState<(Potential & { from?: string })[]>(() => project.potentials.map((p) => ({ ...p, from: p.name })));
 
   const ok = () => {
     const result = store.apply(
       [
         { type: 'setProjectProperties', name, description: toLocalized(description), properties: Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, v || null])) },
         { type: 'setProjectSettings', settings: withLanguages(settings, languages) },
-        { type: 'setPotentials', potentials: potentials.filter((p) => p.name.trim() !== '') },
+        {
+          type: 'setPotentials',
+          potentials: potentials.filter((p) => p.name.trim() !== '').map(({ from: _from, ...p }) => p),
+          renames: Object.fromEntries(potentials.filter((p) => p.from !== undefined && p.name.trim() !== '' && p.name !== p.from).map((p) => [p.from!, p.name])),
+        },
         { type: 'setMedia', media: media.filter((m) => m.name.trim() !== '') },
         {
           type: 'setPlcs',
@@ -2038,7 +2043,7 @@ function PotentialsEditor({ potentials, onChange: setPotentials }: { potentials:
       <button type="button" onClick={() => setPotentials([...potentials, { name: '', type: 'other' }])}>
         {tr('+ Potential')}
       </button>
-      <p className="hint">{tr('Default line colors by type: L black, N light blue, PE green dashed, + (24V) red, − (0V) dark blue. ↺ returns to the default. Connections without a potential are red.')}</p>
+      <p className="hint">{tr('Default line colors by type: L black, N light blue, PE green dashed, + (24V) and − (0V) dark blue. ↺ returns to the default. Connections without a potential are red.')}</p>
     </>
   );
 }
@@ -3829,6 +3834,7 @@ const SHORTCUTS: [string, string][] = [
   ['Double-click', 'Properties; on a cross-reference: jump to it'],
   ['R / M', 'Rotate / mirror (also while placing)'],
   ['Delete', 'Delete selection'],
+  ['Arrow keys / Shift+arrow', 'Move the selection one grid step / five grid steps'],
   ['Ctrl+C / Ctrl+X / Ctrl+V', 'Copy / cut / paste: the copy follows the mouse, a click places it'],
   ['X / Y while pasting', 'Keep the copy at the original x / y position'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],

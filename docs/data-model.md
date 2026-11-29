@@ -995,8 +995,7 @@ and devices, and color the connection lines.
   | `L` | black |
   | `N` | light blue |
   | `PE`, `PEN` | green, dashed |
-  | `+` (24V) | red |
-  | `-` (0V) | dark blue |
+  | `+` (24V), `-` (0V) | dark blue (DC control circuits, EN 60204-1) |
   | `signal`, `other` | black |
   | **no potential** | **red** |
 

@@ -305,8 +305,12 @@ function SchematicCanvas() {
     }
     if (tool.kind === 'paste') {
       const at = store.pastePoint(snap(p));
-      const result = store.apply({ type: 'placeItems', pageId: page.id, items: tool.items, x: at.x, y: at.y }, 'paste');
-      if (result) store.set({ tool: { kind: 'select' }, selection: { items: result.created } });
+      // Cut and paste moves: the devices keep their names (their contacts elsewhere stay theirs).
+      const result = store.apply({ type: 'placeItems', pageId: page.id, items: tool.items, x: at.x, y: at.y, ...(tool.keepNames ? { renameDevices: false } : {}) }, 'paste');
+      if (result) {
+        if (tool.keepNames) store.pasted();
+        store.set({ tool: { kind: 'select' }, selection: { items: result.created } });
+      }
       return;
     }
     if (tool.kind === 'plc') {

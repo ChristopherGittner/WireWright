@@ -207,6 +207,8 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
   const segments: Segment[] = [];
   const issues: Issue[] = [];
   const nets = new UnionFind();
+  // Like `nets`, without joining potential points of the same name: where a short circuit really is.
+  const local = new UnionFind();
   const connected = new Set<string>();
   const byName = {
     interruption: new Map<string, ConnectionPointInfo[]>(),
@@ -238,10 +240,12 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
     for (const p of pagePoints) {
       points.set(p.key, p);
       nets.add(p.key);
+      local.add(p.key);
     }
     for (const s of result.segments) {
       segments.push(s);
       nets.union(s.a, s.b);
+      local.union(s.a, s.b);
       connected.add(s.a);
       connected.add(s.b);
       wire(s.a, s.b);
@@ -311,6 +315,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
           const groupKeys = group.map((pin) => `${item.id}:${pin}`).filter((k) => points.has(k));
           for (const k of groupKeys.slice(1)) {
             nets.union(groupKeys[0]!, k);
+            local.union(groupKeys[0]!, k);
             wire(groupKeys[0]!, k);
           }
         }
@@ -318,6 +323,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
         if (def.function === 'box.device') {
           for (const pin of item.borderPins ?? []) {
             nets.union(`${item.id}:${pin.id}`, `${item.id}:${pin.id}:in`);
+            local.union(`${item.id}:${pin.id}`, `${item.id}:${pin.id}:in`);
             wire(`${item.id}:${pin.id}`, `${item.id}:${pin.id}:in`);
           }
         }
@@ -333,6 +339,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
     for (const [name, group] of groups) {
       for (const p of group.slice(1)) {
         nets.union(group[0]!.key, p.key);
+        if (kind === 'interruption') local.union(group[0]!.key, p.key);
         // Interruption points continue the conductor; potential points of the same name only share the potential.
         if (kind === 'interruption') wire(group[0]!.key, p.key);
         else edge(group[0]!.key, p.key);
@@ -363,6 +370,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
       const [viewKey, cardKey] = [`${item.id}:${channel.pin}`, `${of}:${channel.pin}`];
       if (!points.has(viewKey) || !points.has(cardKey)) continue;
       nets.union(cardKey, viewKey);
+      local.union(cardKey, viewKey);
       wire(cardKey, viewKey);
       connected.add(cardKey);
       connected.add(viewKey);
@@ -382,6 +390,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
       const cardKey = `${card.id}:${designation !== undefined && terminals.has(designation) ? designation : def.connections.length === 1 ? channel.pin : ''}`;
       if (!points.has(key) || !points.has(cardKey)) continue;
       nets.union(cardKey, key);
+      local.union(cardKey, key);
       wire(cardKey, key);
       connected.add(cardKey);
       connected.add(key);
@@ -401,6 +410,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
         .filter((k) => points.has(k));
       for (const k of keys.slice(1)) {
         potentials.union(nets.find(keys[0]!), nets.find(k));
+        local.union(keys[0]!, k);
         edge(keys[0]!, k, tag);
       }
     }
@@ -410,20 +420,26 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
   // the same potential, and so do the levels of a terminal whose levels are connected inside
   // (same strip, same number), also when the levels are drawn apart.
   const bridges = new Map<string, string>();
-  const join = (key: string, net: string) => {
+  const join = (key: string, point: string) => {
     const other = bridges.get(key);
-    if (other === undefined) bridges.set(key, net);
-    else potentials.union(other, net);
+    if (other === undefined) bridges.set(key, point);
+    else {
+      potentials.union(nets.find(other), nets.find(point));
+      local.union(other, point);
+    }
   };
   // Terminals bridged with their neighbour (drawn side by side): per level.
-  const levelNet = (item: Item, level: number) => {
+  const levelPoint = (item: Item, level: number) => {
     const pin = terminalLevels(item, library).find((l) => (l.level ?? 1) === level)?.pins[0];
-    return pin && points.has(`${item.id}:${pin}`) ? nets.find(`${item.id}:${pin}`) : undefined;
+    return pin && points.has(`${item.id}:${pin}`) ? `${item.id}:${pin}` : undefined;
   };
   for (const page of schematicPages(state)) {
     for (const { a, b, level, neighbour } of pageTerminalBridges(page, library)) {
-      const [na, nb] = [levelNet(a, level), levelNet(b, level)];
-      if (neighbour && na !== undefined && nb !== undefined) potentials.union(na, nb);
+      const [pa, pb] = [levelPoint(a, level), levelPoint(b, level)];
+      if (neighbour && pa !== undefined && pb !== undefined) {
+        potentials.union(nets.find(pa), nets.find(pb));
+        local.union(pa, pb);
+      }
     }
   }
   for (const { item, def, page } of devices) {
@@ -432,18 +448,20 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
     for (const level of terminalLevels(item, library)) {
       const pin = level.pins[0];
       if (!pin || !points.has(`${item.id}:${pin}`)) continue;
-      const net = nets.find(`${item.id}:${pin}`);
+      const point = `${item.id}:${pin}`;
       // A bridge (cross-connector) joins terminals on one level only, never the levels of a terminal.
-      if (level.bridge !== undefined) join(`${strip}\u0000${level.level ?? 1}\u0000${level.bridge}`, net);
+      if (level.bridge !== undefined) join(`${strip}\u0000${level.level ?? 1}\u0000${level.bridge}`, point);
       const base = terminalDesignation(item, library);
-      if (def.levelsConnected && base !== '') join(`${strip}\u0001${base}`, net);
+      if (def.levelsConnected && base !== '') join(`${strip}\u0001${base}`, point);
     }
   }
 
   const namesByGroup = new Map<string, Set<string>>();
   const sourceByGroupName = new Map<string, string>();
+  // By local group: a potential point shares its name with the others of that name, but a short
+  // circuit is only where two potentials meet along wires and devices, and only that part is marked.
   for (const { key, name, weak } of [...sources.filter((s) => !s.weak), ...sources.filter((s) => s.weak)]) {
-    const group = potentials.find(nets.find(key));
+    const group = local.find(key);
     if (weak && namesByGroup.has(group)) continue;
     let names = namesByGroup.get(group);
     if (!names) namesByGroup.set(group, (names = new Set()));
@@ -472,7 +490,7 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
   for (const key of points.keys()) {
     const net = nets.find(key);
     netOf.set(key, net);
-    const group = potentials.find(net);
+    const group = local.find(key);
     let potential = stateOfGroup.get(group);
     if (!potential) {
       const names = namesByGroup.get(group);

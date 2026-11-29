@@ -58,6 +58,8 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('setPotentials'),
     potentials: z.array(potentialSchema),
+    /** Renamed potentials, old name → new name: potential points, potential definition points and pin potentials on the pages follow. */
+    renames: z.record(z.string(), z.string()).optional(),
   }),
   z.object({
     /** A new cabinet layout page (mounting plate drawn to scale). */

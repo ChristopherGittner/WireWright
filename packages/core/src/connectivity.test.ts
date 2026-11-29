@@ -84,6 +84,38 @@ describe('autoconnect', () => {
 });
 
 describe('potentials', () => {
+  it('a short circuit marks only where it is, and each short is reported on its own', () => {
+    const { doc } = setup(
+      // a sound circuit: L1 → K1 → N
+      ...currentPath,
+      // short 1 at x=200: L1 straight into N
+      { id: 'i_a1', symbol: 'potential', x: 200, y: 40, props: { name: 'L1' } },
+      { id: 'i_a2', symbol: 'potential', x: 200, y: 60, rotation: 180, props: { name: 'N' } },
+      // short 2 at x=300: L1 through a black box into N
+      { id: 'i_b1', symbol: 'potential', x: 300, y: 40, props: { name: 'L1' } },
+      { id: 'i_bx', symbol: 'blackbox', x: 300, y: 60, tag: { product: 'A1' } },
+      { id: 'i_b2', symbol: 'potential', x: 300, y: 80, rotation: 180, props: { name: 'N' } },
+    );
+    expect(doc.check().filter((i) => i.code === 'potential.conflict')).toHaveLength(2);
+    // The sound circuit keeps its potentials (same names as the shorts, other places).
+    expect(potential(doc, 'i_s:1')).toEqual({ name: 'L1' });
+    expect(potential(doc, 'i_k:2')).toEqual({ name: 'N' });
+    expect(potential(doc, 'i_a1:a')?.conflict).toEqual(['L1', 'N']);
+  });
+
+  it('renaming a potential renames its potential points and pin potentials; one undo step', () => {
+    const { doc, pageId } = setup(...currentPath);
+    doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_k', pinPotentials: { '2': 'N' } } as never);
+    const before = doc.state.project.potentials;
+    doc.apply({ type: 'setPotentials', potentials: before.map((p) => (p.name === 'N' ? { ...p, name: 'N1' } : p)), renames: { N: 'N1' } });
+    const items = (doc.state.pages[pageId] as { items: { id: string; props?: { name?: unknown }; pinPotentials?: Record<string, string> }[] }).items;
+    expect(items.find((i) => i.id === 'i_n')?.props?.name).toBe('N1');
+    expect(items.find((i) => i.id === 'i_l1')?.props?.name).toBe('L1');
+    expect(codes(doc)).not.toContain('potential.undefined');
+    doc.undo();
+    expect((doc.state.pages[pageId] as { items: { id: string; props?: { name?: unknown } }[] }).items.find((i) => i.id === 'i_n')?.props?.name).toBe('N');
+  });
+
   it('spread along wires and through linked pins, and stop at consumers', () => {
     const { doc } = setup(...currentPath);
     expect(potential(doc, 'i_s:1')).toEqual({ name: 'L1' });

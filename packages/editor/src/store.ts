@@ -58,7 +58,7 @@ export type Tool =
    * Pasted items following the mouse until a click places them. `origin` is the top-left of the
    * copied items; X/Y lock the copy to the original's horizontal/vertical position.
    */
-  | { kind: 'paste'; items: Item[]; origin: { x: number; y: number }; lockX: boolean; lockY: boolean }
+  | { kind: 'paste'; items: Item[]; origin: { x: number; y: number }; lockX: boolean; lockY: boolean; keepNames?: boolean }
   /** Style brush: the text layout of `from`; each clicked symbol (or band) gets it, until Esc. */
   | { kind: 'brush'; style: ItemStyle; from: string };
 
@@ -225,7 +225,8 @@ export class EditorStore {
     cursor: null,
   };
   readonly #listeners = new Set<() => void>();
-  #clipboard: { items: Item[] } | null = null;
+  /** `cut`: the items were cut, so the next paste moves them (keeps the device names). */
+  #clipboard: { items: Item[]; cut?: boolean } | null = null;
   #unwatch: (() => void) | undefined;
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -739,8 +740,13 @@ export class EditorStore {
     const page = this.currentPage();
     this.copy();
     if (page && this.#state.selection.items.length > 0) {
-      this.apply({ type: 'deleteItems', pageId: page.id, itemIds: this.#state.selection.items }, 'cut');
+      if (this.apply({ type: 'deleteItems', pageId: page.id, itemIds: this.#state.selection.items }, 'cut') && this.#clipboard) this.#clipboard.cut = true;
     }
+  }
+
+  /** After the cut items were pasted once, further pastes are copies again (new device names). */
+  pasted(): void {
+    if (this.#clipboard) this.#clipboard.cut = false;
   }
 
   /**
@@ -753,7 +759,7 @@ export class EditorStore {
     const clip = this.#clipboard;
     if (!page || !clip || clip.items.length === 0) return;
     const origin = { x: Math.min(...clip.items.map((i) => i.x)), y: Math.min(...clip.items.map((i) => i.y)) };
-    this.set({ tool: { kind: 'paste', items: clip.items, origin, lockX: false, lockY: false }, selection: { items: [] } });
+    this.set({ tool: { kind: 'paste', items: clip.items, origin, lockX: false, lockY: false, ...(clip.cut ? { keepNames: true } : {}) }, selection: { items: [] } });
   }
 
   /** Where pasted items land for a mouse position: X/Y locks keep the original's x or y. */
