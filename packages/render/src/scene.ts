@@ -99,3 +99,20 @@ export function fitText(text: string, size: number, width: number): string {
   const chars = Math.max(1, Math.floor(width / (size * 0.55)) - 1);
   return text.slice(0, chars) + '…';
 }
+
+/** Lines of `text` broken at spaces so each fits into `width` mm where possible (a long word stays whole). */
+export function wrapText(text: string, size: number, width: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(/ +/)) {
+      const next = line === '' ? word : `${line} ${word}`;
+      if (line !== '' && estimateTextWidth(next, size) > width) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    lines.push(line);
+  }
+  return lines;
+}

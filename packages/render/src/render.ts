@@ -48,7 +48,7 @@ import {
   type TextArrangement,
   type TextField,
 } from '@wirewright/core';
-import { elementBox, estimateTextWidth, fitText, type ElementMeta, type Scene, type SceneElement, type Stroke, type TextAlign, type TextAngle } from './scene.js';
+import { elementBox, estimateTextWidth, fitText, wrapText, type ElementMeta, type Scene, type SceneElement, type Stroke, type TextAlign, type TextAngle } from './scene.js';
 import { COLORS, connectionStroke, DASH, PIPE_COLOR, pipeStroke, TEXT_SIZE, WIDTH } from './style.js';
 
 /** Everything a page is rendered from. Build it once per project state. */
@@ -440,11 +440,11 @@ class Renderer {
         .join('/');
       if (text.replace(/\//g, '') === '') continue;
       // Several lines are centered on the field's position (where a single line sits), smaller
-      // when they need more than the field's height.
-      const lines = text.split('\n').length;
-      let size = field.size ?? 2.5;
-      if (field.height && lines > 1) size = Math.min(size, field.height / (lines * LINE_SPACING));
-      this.text(field.x, field.y - ((lines - 1) * size * LINE_SPACING) / 2, text, size, field.align ?? 'left', meta);
+      // when they need more than the field's height. With a width, long text wraps (within the
+      // height), then gets smaller, at last is shortened with "…": it never runs into the next cell.
+      const lines = fitFrameField(text, field.size ?? 2.5, field.width, field.height);
+      const size = lines.size;
+      this.text(field.x, field.y - ((lines.lines.length - 1) * size * LINE_SPACING) / 2, lines.lines.join('\n'), size, field.align ?? 'left', meta);
     }
   }
 
@@ -1030,6 +1030,28 @@ function lineStep(angle: TextAngle, distance: number): [number, number] {
 
 /** Distance of the lines of a multi-line text, in text sizes. */
 const LINE_SPACING = 1.25;
+
+/** Lines and size of a title block text in a cell of `width` × `height` mm (both optional). */
+export function fitFrameField(text: string, base: number, width?: number, height?: number): { lines: string[]; size: number } {
+  const given = text.split('\n');
+  if (width === undefined) {
+    const size = height && given.length > 1 ? Math.min(base, height / (given.length * LINE_SPACING)) : base;
+    return { lines: given, size };
+  }
+  const MIN = Math.min(base, 1.8);
+  const fits = (lines: string[], size: number) => lines.every((l) => estimateTextWidth(l, size) <= width) && (!height || lines.length === 1 || lines.length * size * LINE_SPACING <= height);
+  for (let size = base; ; size = Math.max(MIN, size * 0.9)) {
+    // Wrapping only where there is room for more lines.
+    const lines = height ? wrapText(text, size, width) : given;
+    if (fits(lines, size)) return { lines, size };
+    if (size === MIN) {
+      const room = height ? Math.max(1, Math.floor(height / (size * LINE_SPACING))) : lines.length;
+      const kept = lines.slice(0, room);
+      if (lines.length > room) kept[room - 1] = `${kept[room - 1]}…`;
+      return { lines: kept.map((l) => fitText(l, size, width)), size };
+    }
+  }
+}
 
 function fieldSize(field: string): number {
   if (field.startsWith('pin:')) return TEXT_SIZE.pin;

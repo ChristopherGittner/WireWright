@@ -529,6 +529,8 @@ export const frameFieldSchema = z.object({
    * need more than this height, the text gets smaller.
    */
   height: z.number().positive().optional(),
+  /** Width of the cell (mm): longer text wraps (within `height`), gets smaller, at last is shortened. */
+  width: z.number().positive().optional(),
 });
 
 export const frameDefinitionSchema = z.object({

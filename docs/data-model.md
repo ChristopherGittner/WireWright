@@ -534,7 +534,7 @@ A frame is a JSON definition, like a symbol:
   "fields": [
     { "source": "project.properties.customer", "x": 300, "y": 270, "size": 3.5 },
     { "source": "page.fullName", "x": 395, "y": 285, "size": 5 },
-    { "source": "page.description", "x": 200, "y": 285, "size": 3.5, "height": 13 },
+    { "source": "page.description", "x": 200, "y": 285, "size": 3.5, "width": 114, "height": 13 },
     { "source": "page.index/project.pageCount", "x": 395, "y": 292, "size": 2.5 }
   ]
 }
@@ -546,9 +546,11 @@ A frame is a JSON definition, like a symbol:
   title block fills itself.
   A text with several lines (e.g. a two-line page description) is centered
   on the field's position; with `height` (mm) it gets smaller when its lines
-  need more room than that.
-- Stage 1 ships an A3 landscape frame and a matching report frame. A frame
-  editor comes later; until then frames are edited as JSON.
+  need more room than that. With `width` (mm, the cell's width) a long text
+  never runs into the next cell: it wraps at spaces (as far as `height`
+  allows), then gets smaller (down to 1.8 mm), at last it is shortened with "…".
+- Wirewright ships an A3 landscape frame and a matching report frame; the
+  frame editor (Device library → Frame editor) makes own frames.
 
 ## PLC
 

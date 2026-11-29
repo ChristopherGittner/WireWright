@@ -1,7 +1,8 @@
 import { issueKey, ProjectDocument } from '@wirewright/core';
 import { createDemoProject, createStandardLibrary } from '@wirewright/library';
 import { describe, expect, it } from 'vitest';
-import { renderContext, renderPage, renderSheet } from './render.js';
+import { fitFrameField, renderContext, renderPage, renderSheet } from './render.js';
+import { estimateTextWidth } from './scene.js';
 import type { SchematicPage } from '@wirewright/core';
 import { elementBox, textBox, type SceneElement } from './scene.js';
 import { arcPath, sceneToSvg } from './svg.js';
@@ -358,3 +359,20 @@ describe('multi-level terminals', () => {
   });
 });
 
+
+describe('title block fields', () => {
+  it('long text wraps within the cell, then gets smaller, at last is shortened; never wider than the cell', () => {
+    expect(fitFrameField('Steuerung', 5, 114, 13)).toEqual({ lines: ['Steuerung'], size: 5 });
+    const two = fitFrameField('Steuerung Förderband Abschnitt 3 mit Notaus und Sicherheitsrelais', 5, 114, 13);
+    expect(two.lines.length).toBe(2);
+    expect(two.lines.every((l) => estimateTextWidth(l, two.size) <= 114)).toBe(true);
+    const long = fitFrameField('x '.repeat(400).trim(), 5, 114, 13);
+    expect(long.lines.every((l) => estimateTextWidth(l, long.size) <= 114)).toBe(true);
+    expect(long.lines.length * long.size * 1.25).toBeLessThanOrEqual(13 + 1e-9);
+    expect(long.lines.at(-1)).toMatch(/…$/);
+    // One line only (no height): smaller, then shortened
+    const name = fitFrameField('A very long project name that does not fit into the field at all, really not', 3.5, 86);
+    expect(name.lines).toHaveLength(1);
+    expect(estimateTextWidth(name.lines[0]!, name.size)).toBeLessThanOrEqual(86);
+  });
+});

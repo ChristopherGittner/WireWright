@@ -207,25 +207,29 @@
         "source": "project.properties.customer",
         "x": 22,
         "y": 262,
-        "size": 3.5
+        "size": 3.5,
+        "width": 86
       },
       {
         "source": "project.name",
         "x": 22,
         "y": 270,
-        "size": 3.5
+        "size": 3.5,
+        "width": 86
       },
       {
         "source": "project.properties.drawingNumber",
         "x": 22,
         "y": 278,
-        "size": 2.5
+        "size": 2.5,
+        "width": 86
       },
       {
         "source": "project.properties.createdBy",
         "x": 22,
         "y": 285,
-        "size": 2.5
+        "size": 2.5,
+        "width": 86
       },
       {
         "source": "page.description",
@@ -233,47 +237,54 @@
         "y": 265,
         "size": 5,
         "align": "center",
-        "height": 13
+        "height": 13,
+        "width": 114
       },
       {
         "source": "page.properties.revision",
         "x": 232,
         "y": 262,
-        "size": 2.5
+        "size": 2.5,
+        "width": 94
       },
       {
         "source": "page.properties.date",
         "x": 232,
         "y": 269,
-        "size": 2.5
+        "size": 2.5,
+        "width": 94
       },
       {
         "source": "page.structure",
         "x": 350,
         "y": 261,
         "size": 3,
-        "align": "center"
+        "align": "center",
+        "width": 36
       },
       {
         "source": "page.name",
         "x": 389,
         "y": 266,
         "size": 5,
-        "align": "center"
+        "align": "center",
+        "width": 34
       },
       {
         "source": "page.index/project.pageCount",
         "x": 350,
         "y": 269.5,
         "size": 2.5,
-        "align": "center"
+        "align": "center",
+        "width": 36
       },
       {
         "source": "page.fullName",
         "x": 369,
         "y": 281,
         "size": 3.5,
-        "align": "center"
+        "align": "center",
+        "width": 74
       }
     ]
   },
@@ -382,25 +393,29 @@
         "source": "project.properties.customer",
         "x": 22,
         "y": 262,
-        "size": 3.5
+        "size": 3.5,
+        "width": 86
       },
       {
         "source": "project.name",
         "x": 22,
         "y": 270,
-        "size": 3.5
+        "size": 3.5,
+        "width": 86
       },
       {
         "source": "project.properties.drawingNumber",
         "x": 22,
         "y": 278,
-        "size": 2.5
+        "size": 2.5,
+        "width": 86
       },
       {
         "source": "project.properties.createdBy",
         "x": 22,
         "y": 285,
-        "size": 2.5
+        "size": 2.5,
+        "width": 86
       },
       {
         "source": "page.description",
@@ -408,47 +423,54 @@
         "y": 265,
         "size": 5,
         "align": "center",
-        "height": 13
+        "height": 13,
+        "width": 114
       },
       {
         "source": "page.properties.revision",
         "x": 232,
         "y": 262,
-        "size": 2.5
+        "size": 2.5,
+        "width": 94
       },
       {
         "source": "page.properties.date",
         "x": 232,
         "y": 269,
-        "size": 2.5
+        "size": 2.5,
+        "width": 94
       },
       {
         "source": "page.structure",
         "x": 350,
         "y": 261,
         "size": 3,
-        "align": "center"
+        "align": "center",
+        "width": 36
       },
       {
         "source": "page.name",
         "x": 389,
         "y": 266,
         "size": 5,
-        "align": "center"
+        "align": "center",
+        "width": 34
       },
       {
         "source": "page.index/project.pageCount",
         "x": 350,
         "y": 269.5,
         "size": 2.5,
-        "align": "center"
+        "align": "center",
+        "width": 36
       },
       {
         "source": "page.fullName",
         "x": 369,
         "y": 281,
         "size": 3.5,
-        "align": "center"
+        "align": "center",
+        "width": 74
       }
     ]
   }
