@@ -19,6 +19,7 @@ import {
   parseAmount,
   partId,
   partsTable,
+  mergePart,
   readPartsTable,
   duplicateTagNames,
   xlsx,
@@ -70,6 +71,7 @@ import {
   type Command,
   type Item,
   type Part,
+  type LocalizedText,
   type PlcStation,
   type PlcExportFormat,
   type Potential,
@@ -1063,7 +1065,16 @@ function CableFields({ item, cable, onChange }: { item: Item; cable: Cable | und
           })}
         </tbody>
       </table>
-      <button type="button" onClick={() => set({ cores: [...data.cores, { id: String(data.cores.length + 1), number: String(data.cores.length + 1) }] })}>
+      <button
+        type="button"
+        onClick={() => {
+          // The next number no core uses yet (after deleting a core, the count would repeat one).
+          const taken = new Set(data.cores.flatMap((c) => [c.id, c.number ?? '']));
+          let n = data.cores.length + 1;
+          while (taken.has(String(n))) n++;
+          set({ cores: [...data.cores, { id: String(n), number: String(n) }] });
+        }}
+      >
         {tr('+ Core')}
       </button>
       <p className="hint">{tr('Conductors crossed by the cable lines get the cores in order (PE gets the green-yellow core). A wire marker on a conductor can choose its core.')}</p>
@@ -1522,7 +1533,8 @@ function PlcCardFields({ plc, onChange, cardItemId }: { plc: PlcCard; onChange: 
                     placeholder={info?.functionSource === 'wiring' || info?.functionSource === 'slave' ? localize(info.function, language, ['en']) : ''}
                     onChange={(e) =>
                       setChannel(i, {
-                        function: e.target.value === '' ? undefined : typeof c.function === 'object' ? { ...c.function, [language]: e.target.value } : { [language]: e.target.value },
+                        // Only this language changes; emptying it keeps the other languages.
+                        function: withLanguage(c.function, language, e.target.value),
                       })
                     }
                   />
@@ -1769,7 +1781,8 @@ function ProjectDialog() {
   const { project } = doc.state;
   const [tab, setTab] = useState<'general' | 'settings' | 'structure' | 'potentials' | 'media' | 'plcs'>('general');
   const [media, setMedia] = useState<Medium[]>(project.media ?? []);
-  const [plcs, setPlcs] = useState<PlcStation[]>(project.plcs);
+  // `from`: the name the PLC had when the dialog opened, so its cards follow a rename.
+  const [plcs, setPlcs] = useState<(PlcStation & { from?: string })[]>(() => project.plcs.map((p) => ({ ...p, from: p.name })));
   const [structures, setStructures] = useState(() => structuredClone(project.structures ?? { function: [], location: [] }));
   const [name, setName] = useState(project.name);
   const [properties, setProperties] = useState({ customer: '', drawingNumber: '', createdBy: '', ...project.properties });
@@ -1785,7 +1798,11 @@ function ProjectDialog() {
         { type: 'setProjectSettings', settings: withLanguages(settings, languages) },
         { type: 'setPotentials', potentials: potentials.filter((p) => p.name.trim() !== '') },
         { type: 'setMedia', media: media.filter((m) => m.name.trim() !== '') },
-        { type: 'setPlcs', plcs: plcs.filter((p) => p.name.trim() !== '') },
+        {
+          type: 'setPlcs',
+          plcs: plcs.filter((p) => p.name.trim() !== '').map(({ from: _from, ...p }) => p),
+          renames: Object.fromEntries(plcs.filter((p) => p.from !== undefined && p.name.trim() !== '' && p.name !== p.from).map((p) => [p.from!, p.name])),
+        },
         {
           type: 'setStructures',
           structures: {
@@ -2239,6 +2256,13 @@ function MachineDialog() {
   );
 }
 
+/** A localized text with one language set (or removed when empty); undefined when no language is left. */
+function withLanguage(text: LocalizedText | undefined, language: string, value: string): LocalizedText | undefined {
+  const others = typeof text === 'object' ? Object.fromEntries(Object.entries(text).filter(([key]) => key !== language)) : {};
+  const result = value === '' ? others : { ...others, [language]: value };
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 function PlcStationsEditor({ plcs, onChange }: { plcs: PlcStation[]; onChange: (p: PlcStation[]) => void }) {
   const set = (i: number, patch: Partial<PlcStation>) => onChange(plcs.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const first = (p: PlcStation, k: IoKind) => (p.firstAddress?.[k] !== undefined ? formatStart(p, k, p.firstAddress[k]!) : '');
@@ -2287,6 +2311,8 @@ function PlcStationsEditor({ plcs, onChange }: { plcs: PlcStation[]; onChange: (
               {IO_KINDS.map((k) => (
                 <td key={k}>
                   <input
+                    // Shown anew in the notation of another family / series / mnemonic.
+                    key={`${p.family}:${p.mitsubishiSeries ?? ''}:${p.mnemonic ?? ''}`}
                     defaultValue={first(p, k)}
                     disabled={p.family === 'mitsubishi' && (k === 'AI' || k === 'AO')}
                     onBlur={(e) => {
@@ -2707,7 +2733,8 @@ function PartsDialog({ select }: { select?: string | undefined }) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (isBmecat(bytes)) return store.set({ dialog: { kind: 'catalogImport', catalog: readBmecat(bytes), fileName: file.name } });
-      const imported = readPartsTable(bytes, language);
+      // Merged into existing entries: what the table does not have (dimensions, suppliers …) stays.
+      const imported = readPartsTable(bytes, language).map((part) => mergePart(doc.library.part(part.id), part));
       if (imported.length === 0) return store.notify('No parts found in the file', true);
       if (store.apply({ type: 'addToProjectLibrary', content: { parts: imported } }, 'import parts')) store.notify(tr('{count} part(s) imported', { count: imported.length }));
     } catch (error) {
@@ -2813,7 +2840,7 @@ function PartsDialog({ select }: { select?: string | undefined }) {
               <input list="sg-currencies" value={edit.currency ?? ''} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
             </Field>
             <Field label={tr('Price unit')}>
-              <input inputMode="decimal" placeholder="1" defaultValue={edit.priceUnit ?? ''} key={`unit:${edit.id}`} onChange={(e) => set({ priceUnit: num(e.target.value) })} />
+              <input inputMode="decimal" placeholder="1" defaultValue={edit.priceUnit ?? ''} key={`unit:${edit.id}`} onChange={(e) => set({ priceUnit: num(e.target.value) || undefined })} />
             </Field>
             <Field label={tr('Unit')}>
               <input placeholder="pcs" value={edit.unit ?? ''} onChange={(e) => set({ unit: e.target.value })} />

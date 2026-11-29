@@ -27,6 +27,10 @@ describe('PLC exports', () => {
     expect(lines[0]).toBe('﻿SPS;Karte;Kanal;Klemme;Adresse;Symbol;Typ;Funktion;Verwendet');
     expect(lines[2]).toBe('PLC1;=FB+CAB1-4A1;DI 2;5;I10.1;DI2_4A1;BOOL;Störung quittieren;=FB+CAB1/5.4');
     expect(lines).toHaveLength(16 + 2);
+    // In English: headers and functions.
+    const en = (exportPlc(demo().reportContext(), 'PLC1', 'csv', 'en').content as string).split('\r\n');
+    expect(en[2]).toMatch(/^PLC1;=FB\+CAB1-4A1;DI 2;5;I10\.1;DI2_4A1;BOOL;[^;]+;/);
+    expect(en[2]).not.toContain('Störung quittieren');
   });
 
   it('TIA Portal tag table as xlsx', () => {

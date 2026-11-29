@@ -864,6 +864,7 @@ export const de: Record<string, string> = {
   "{device}: cable without cores (set the cable type)": "{device}: Kabel ohne Adern (Kabeltyp angeben)",
   "{device}: contact {pins} is used more than once": "{device}: Kontakt {pins} wird mehrfach verwendet",
   "{device}: core {core} is used twice": "{device}: Ader {core} ist doppelt belegt",
+  "{device}: core ID used for several cores: {cores}": "{device}: Ader-ID für mehrere Adern vergeben: {cores}",
   "{device}: device data ({keys}) belongs on the main function, not on an auxiliary function": "{device}: Gerätedaten ({keys}) gehören an die Hauptfunktion, nicht an eine Hilfsfunktion",
   "{device}: input {channel} is wired to {target}, which is driven, not read (output device on an input)": "{device}: Eingang {channel} ist mit {target} verdrahtet, das angesteuert und nicht gelesen wird (Ausgabegerät an einem Eingang)",
   "{device}: more conductors than free cores ({count} cores)": "{device}: mehr Leiter als freie Adern ({count} Adern)",

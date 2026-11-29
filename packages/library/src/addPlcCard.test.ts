@@ -32,4 +32,20 @@ describe('appending PLC cards', () => {
     expect(() => doc.apply({ type: 'addPlcCard', station: 'PLC1', device: 'relay.2co' })).toThrow(/not a PLC card/);
     expect(() => doc.apply({ type: 'addPlcCard', station: 'NOPE', device: 'wago.750-430' })).toThrow(/not found/);
   });
+
+  it('renaming a PLC takes its cards along (stored and drawn), others stay; one undo step', () => {
+    const doc = new ProjectDocument(createProjectState({ name: 'Rack' }), library);
+    doc.apply({ type: 'setPlcs', plcs: [{ name: 'PLC1', family: 'codesys' }, { name: 'PLC2', family: 'codesys' }] });
+    doc.apply({ type: 'addPlcCard', station: 'PLC1', device: 'wago.750-430' });
+    doc.apply({ type: 'addPlcCard', station: 'PLC1', device: 'wago.750-430' });
+    doc.apply({ type: 'generatePlcOverview', station: 'PLC1' });
+    doc.apply({ type: 'addPlcCard', station: 'PLC1', device: 'wago.750-530' });
+    doc.apply({ type: 'addPlcCard', station: 'PLC2', device: 'wago.750-530' });
+    doc.apply({ type: 'setPlcs', plcs: [{ name: 'SPS1', family: 'codesys' }, { name: 'PLC2', family: 'codesys' }], renames: { PLC1: 'SPS1' } });
+    const byStation = (name: string) => doc.plc().cards.filter((c) => c.station?.name === name).length;
+    expect([byStation('SPS1'), byStation('PLC2'), byStation('PLC1')]).toEqual([3, 1, 0]);
+    expect(doc.check().filter((i) => i.severity === 'error')).toEqual([]);
+    doc.undo();
+    expect(byStation('PLC1')).toBe(3);
+  });
 });

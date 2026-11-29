@@ -61,6 +61,13 @@ describe('cables', () => {
     expect(doc.check().filter((i) => i.code.startsWith('cable.'))).toEqual([]);
   });
 
+  it('reports a core ID used for several cores', () => {
+    const cores = [...coresFromType('3G1.5', 'colors')!.cores, { id: '1', color: 'BU' }];
+    const { doc, pageId } = cableProject('3G1.5');
+    doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_w', props: { cable: { type: '3G1.5', cores } } });
+    expect(doc.check().filter((i) => i.code === 'cable.duplicateCore').map((i) => i.message)).toEqual(['=SG+10-W1: core ID used for several cores: 1']);
+  });
+
   it('a wire marker can choose the core', () => {
     const { doc, pageId } = cableProject('4G1.5', []);
     doc.apply({ type: 'placeSymbol', pageId, symbol: 'marker', x: 108, y: 60, props: { wire: { core: '3' } } });

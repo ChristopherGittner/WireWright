@@ -65,7 +65,7 @@ export function exportPlc(ctx: ReportContext, stationName: string, format: PlcEx
   const base = `${ctx.state.project.name}-${s.name}`.replace(/[^\p{L}\p{N}._-]+/gu, '_');
   switch (format) {
     case 'csv': {
-      const rows = plcIoRows(ctx, s.name);
+      const rows = plcIoRows(ctx, s.name, language);
       const form = ioListForm ?? ctx.library.form('iec.form.plcIoList');
       if (!form) throw new Error('The I/O list form iec.form.plcIoList is missing');
       return { fileName: `${base}-io-list.csv`, mimeType: 'text/csv', content: reportToCsv(form, rows, language) };

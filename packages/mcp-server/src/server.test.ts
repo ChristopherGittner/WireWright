@@ -48,8 +48,11 @@ describe('Wirewright MCP server', () => {
     expect((await call('set_plc', { name: 'X', remove: true })).data).toMatch(/PLC X not found/);
     expect((await call('set_plc', { name: 'X' })).data).toMatch(/family is required/);
     expect((await call('set_plc', { name: 'X', family: 'siemens', mitsubishiSeries: 'fx' })).data).toMatch(/only for family mitsubishi/);
-    await ok('set_plc', { name: 'PLC1', family: 'siemens' });
-    expect(await ok('set_plc', { name: 'PLC1', remove: true })).toEqual([]);
+    await ok('set_plc', { name: 'PLC1', family: 'siemens', description: 'Main', firstAddress: { DI: 'I4.0' } });
+    // Changing keeps what is not given; renaming checks the new name.
+    expect(await ok('set_plc', { name: 'PLC1', family: 'siemens', mnemonic: 'german', newName: 'SPS1' })).toMatchObject({ name: 'SPS1', description: { de: 'Main' }, firstAddress: { DI: 4 } });
+    expect((await call('set_plc', { name: 'NOPE', family: 'siemens', newName: 'X' })).data).toMatch(/PLC NOPE not found/);
+    expect(await ok('set_plc', { name: 'SPS1', remove: true })).toEqual([]);
     expect((await call('get_io_list', { plc: 'NOPE' })).data).toMatch(/PLC NOPE not found/);
     expect((await call('move_items', { page: 'A', items: ['nope'], dx: 4, dy: 0 })).data).toMatch(/listed by get_page/);
     expect((await call('rename_device', { device: '-K9', to: '-K5' })).data).toMatch(/full tag/);

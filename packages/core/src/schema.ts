@@ -582,7 +582,7 @@ export const deviceDefinitionSchema = z.object({
   cable: cableSchema.optional(),
 });
 
-/** A supplier of a part, with its own order number and price. */
+/** A supplier of a part, with its own order number and price (for the part's `priceUnit`, in the part's currency unless `currency` is set). */
 export const partSupplierSchema = z.object({
   name: z.string().min(1),
   orderNumber: z.string().optional(),

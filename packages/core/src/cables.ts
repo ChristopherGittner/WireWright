@@ -138,6 +138,11 @@ export function buildCableIndex(state: ProjectState, library: Library, devices: 
       return hit ? [endsFrom(hit.a, hit.b, connectivity, endLabel), endsFrom(hit.b, hit.a, connectivity, endLabel)] : [[], []];
     };
 
+    const ids = cable.cores.map((c) => c.id);
+    const twice = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+    if (twice.length > 0) {
+      issues.push({ severity: 'error', code: 'cable.duplicateCore', ...issueMessage('{device}: core ID used for several cores: {cores}', { device: device.key, cores: twice.join(', ') }), pageId: main.page.id, itemId: main.item.id, device: device.key });
+    }
     const info: CableInfo = { device: device.key, pageId: main.page.id, itemId: main.item.id, cable, lines: lines.map((f) => ({ pageId: f.pageId, itemId: f.itemId })), assignments: [] };
     const used = new Set<string>();
     const pending: string[] = [];

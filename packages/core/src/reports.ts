@@ -319,7 +319,8 @@ function bomRows(ctx: ReportContext): ReportRow[] {
       const part = findPart(ctx.library, l.manufacturer, l.partNumber);
       const supplier = part?.suppliers?.[0];
       const price = part?.price ?? supplier?.price;
-      const currency = (part?.price !== undefined ? part.currency : supplier?.currency) ?? '';
+      // A supplier price without its own currency is in the part's currency.
+      const currency = (part?.price !== undefined ? part.currency : (supplier?.currency ?? part?.currency)) ?? '';
       const unitPrice = price !== undefined ? price / (part?.priceUnit ?? 1) : undefined;
       const total = unitPrice !== undefined ? unitPrice * l.quantity : undefined;
       if (total !== undefined) totals.set(currency, (totals.get(currency) ?? 0) + total);
@@ -451,7 +452,8 @@ function formatCrossSection(value: number, language: string): string {
 }
 
 /** All I/O channels, per PLC (optionally one PLC), in slot and channel order. */
-export function plcIoRows(ctx: ReportContext, station?: string): ReportRow[] {
+/** I/O list rows; functions in `language` (default: the display language). */
+export function plcIoRows(ctx: ReportContext, station?: string, language?: string): ReportRow[] {
   const { state, library } = ctx;
   const { settings } = state.project;
   const rows: (ReportRow & { sort: string })[] = [];
@@ -475,7 +477,7 @@ export function plcIoRows(ctx: ReportContext, station?: string): ReportRow[] {
         address: c.address ?? '',
         name: c.name,
         dataType: c.channel.dataType ?? defaultDataType(c.channel.kind),
-        function: localize(c.function, settings.displayLanguage, settings.languages),
+        function: localize(c.function, language ?? settings.displayLanguage, settings.languages),
         used: slaves.join(', '),
       });
     }

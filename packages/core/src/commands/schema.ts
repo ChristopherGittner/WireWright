@@ -104,6 +104,8 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('setPlcs'),
     plcs: z.array(plcStationSchema),
+    /** Renamed PLCs, old name → new name: their cards move along (`props.plc.station`). */
+    renames: z.record(z.string(), z.string()).optional(),
   }),
   z.object({
     type: z.literal('assignPlcAddresses'),

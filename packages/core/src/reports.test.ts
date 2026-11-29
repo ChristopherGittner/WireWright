@@ -94,6 +94,9 @@ describe('report rows', () => {
     const rows = reportRows('bom', doc.reportContext());
     expect(rows[0]).toMatchObject({ description: 'Relais 2 W', unitPrice: '12,50 EUR', total: '25,00 EUR', supplier: 'Elektro AG EA-4052', erpNumber: 'M-100' });
     expect(rows[1]).toMatchObject({ description: 'Summe', total: '25,00 EUR' });
+    // Only a supplier price: in the part's currency, one sum.
+    doc.apply({ type: 'addToProjectLibrary', content: { parts: [{ id: 'Finder:40.52', manufacturer: 'Finder', partNumber: '40.52', currency: 'EUR', suppliers: [{ name: 'Elektro AG', price: 50 }] }] } });
+    expect(reportRows('bom', doc.reportContext()).map((r) => r.total)).toEqual(['100,00 EUR', '100,00 EUR']);
     doc.apply({ type: 'removeFromProjectLibrary', kind: 'parts', ids: ['Finder:40.52'] });
     expect(doc.state.library?.parts).toBeUndefined();
     expect(reportRows('bom', doc.reportContext())).toHaveLength(1);

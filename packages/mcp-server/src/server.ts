@@ -1059,6 +1059,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
         description: z.string().optional(),
         firstAddress: startArg.optional().describe('First addresses for numbering'),
         remove: z.boolean().optional().describe('Delete this PLC instead'),
+        newName: z.string().optional().describe('Rename the PLC; its cards move along'),
       },
     },
     (args) =>
@@ -1074,19 +1075,26 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
           if (!args.family) throw new ToolError('family is required to create or change a PLC: siemens, codesys or mitsubishi');
           if (args.mitsubishiSeries && args.family !== 'mitsubishi') throw new ToolError('mitsubishiSeries is only for family mitsubishi');
           if (args.mnemonic && args.family !== 'siemens') throw new ToolError('mnemonic is only for family siemens');
+          const existing = doc.state.project.plcs.find((p) => p.name === args.name);
+          const newName = args.newName?.trim();
+          if (newName !== undefined && !existing) throw new ToolError(`PLC ${args.name} not found. PLCs: ${names.join(', ') || 'none'}`);
+          if (newName !== undefined && (newName === '' || (newName !== args.name && names.includes(newName)))) throw new ToolError(`PLC name "${newName}" is empty or already used`);
           const station: PlcStation = {
-            name: args.name,
+            name: newName ?? args.name,
             family: args.family,
             ...(args.mitsubishiSeries ? { mitsubishiSeries: args.mitsubishiSeries } : {}),
             ...(args.mnemonic ? { mnemonic: args.mnemonic } : {}),
             ...(args.description ? { description: { [doc.state.project.settings.displayLanguage]: args.description } } : {}),
           };
+          // What is not given stays (first addresses only while the notation stays the same).
+          if (!args.description && existing?.description) station.description = existing.description;
           if (args.firstAddress) station.firstAddress = parseStarts(station, args.firstAddress);
+          else if (existing?.firstAddress && existing.family === station.family && existing.mitsubishiSeries === station.mitsubishiSeries) station.firstAddress = existing.firstAddress;
           const index = doc.state.project.plcs.findIndex((p) => p.name === args.name);
           const plcs = [...doc.state.project.plcs];
           if (index >= 0) plcs[index] = station;
           else plcs.push(station);
-          doc.apply({ type: 'setPlcs', plcs });
+          doc.apply({ type: 'setPlcs', plcs, ...(newName !== undefined && newName !== args.name ? { renames: { [args.name]: newName } } : {}) });
           return station;
         }),
       ),

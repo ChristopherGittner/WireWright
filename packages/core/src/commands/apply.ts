@@ -314,6 +314,16 @@ function setPlcs(draft: DraftState, cmd: CommandOf<'setPlcs'>): void {
     names.add(p.name);
   }
   draft.project.plcs = cmd.plcs;
+  // Cards of a renamed PLC (drawn, overview copies and the card store) belong to it under its new name.
+  const renames = Object.entries(cmd.renames ?? {}).filter(([from, to]) => from !== to);
+  if (renames.length === 0) return;
+  const rename = new Map(renames);
+  const items = [...(draft.project.plcCards ?? []), ...Object.values(draft.pages).flatMap((p) => (p.type === 'schematic' ? p.items : []))];
+  for (const item of items) {
+    const plc = item.props?.plc;
+    const to = plc?.station !== undefined ? rename.get(plc.station) : undefined;
+    if (plc && to !== undefined) plc.station = to;
+  }
 }
 
 /**
