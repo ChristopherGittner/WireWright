@@ -56,6 +56,11 @@ describe('Wirewright MCP server', () => {
     expect((await call('get_io_list', { plc: 'NOPE' })).data).toMatch(/PLC NOPE not found/);
     expect((await call('move_items', { page: 'A', items: ['nope'], dx: 4, dy: 0 })).data).toMatch(/listed by get_page/);
     expect((await call('rename_device', { device: '-K9', to: '-K5' })).data).toMatch(/full tag/);
+    // Unknown pins, bad dates and blank names are refused with what is allowed
+    const coil = await ok('place_symbol', { page: 'A', symbol: 'iec60617.relay.coil', x: 100, y: 100, tag: '-K1' });
+    expect((await call('set_properties', { page: 'A', item: coil.id, pinPotentials: { Z: '24V' } })).data).toMatch(/has no pin Z \(pins: /);
+    expect((await call('create_revision', { name: 'A', date: 'yesterday' })).data).toMatch(/YYYY-MM-DD/);
+    expect((await call('create_page', { name: '  ' })).data).toMatch(/needs a name/);
   });
 
   it('place_symbol reports problems it causes: outside the sheet, a second main function', async () => {

@@ -11,7 +11,7 @@ import { devicePages, pageOrStore, PLC_STORE_PAGE } from '../plcStore.js';
 import { placeFunctionCommand } from '../devicelib.js';
 import { buildCableIndex, buildWireIndex } from '../cables.js';
 import { buildConnectivity } from '../connectivity.js';
-import { CABLE_LENGTH, plcCardLayout } from '../symbols.js';
+import { CABLE_LENGTH, plcCardLayout, resolveSymbol } from '../symbols.js';
 import { normalizeJunction } from '../junctions.js';
 import { terminalBridges, terminalDesignation } from '../terminals.js';
 import { setLanguage } from '../translations.js';
@@ -33,6 +33,7 @@ import {
   type SchematicPage,
   type Structure,
   type Tag,
+  type SymbolDefinition,
   type ItemStyle,
 } from '../schema.js';
 import { effectiveTag, formatTag, parseTag, relativeTag, tagContext } from '../tags.js';
@@ -698,7 +699,10 @@ function placeSymbol(draft: DraftState, cmd: CommandOf<'placeSymbol'>, ctx: Appl
   normalizeJunction(item, library);
   if (cmd.tag && Object.keys(cmd.tag).length > 0) item.tag = { ...cmd.tag };
   if (cmd.main !== undefined) item.main = cmd.main;
-  if (cmd.pins) item.pins = { ...cmd.pins };
+  if (cmd.pins) {
+    checkPinNames(item, def, Object.keys(cmd.pins), 'pins', library);
+    item.pins = { ...cmd.pins };
+  }
   if (cmd.borderPins) {
     if (def.function !== 'box.device') throw commandError('Only device boxes have border pins');
     item.borderPins = cmd.borderPins;
@@ -1115,11 +1119,13 @@ function setItemProperties(draft: DraftState, cmd: CommandOf<'setItemProperties'
   else if (cmd.main !== undefined) item.main = cmd.main;
   if (cmd.main !== undefined) adoptLeftNeighbour(draft, cmd.pageId, item.id, ctx);
   if (cmd.pins) {
+    if (def) checkPinNames(item, def, Object.entries(cmd.pins).filter(([, v]) => v !== null).map(([k]) => k), 'pins', ctx.library);
     item.pins ??= {};
     applyStringMapUpdate(item.pins, cmd.pins);
     if (Object.keys(item.pins).length === 0) delete item.pins;
   }
   if (cmd.pinPotentials) {
+    if (def) checkPinNames(item, def, Object.entries(cmd.pinPotentials).filter(([, v]) => v !== null).map(([k]) => k), 'pinPotentials', ctx.library);
     item.pinPotentials ??= {};
     applyStringMapUpdate(item.pinPotentials, cmd.pinPotentials);
     if (Object.keys(item.pinPotentials).length === 0) delete item.pinPotentials;
@@ -1149,7 +1155,20 @@ function setItemProperties(draft: DraftState, cmd: CommandOf<'setItemProperties'
     if (cmd.links === null) delete item.links;
     else item.links = cmd.links;
   }
-  if (cmd.borderPins || cmd.links) checkBorderPins(item);
+  // A smaller box must still hold its border pins.
+  if (cmd.borderPins || cmd.links || (def?.function === 'box.device' && (cmd.width !== undefined || cmd.height !== undefined))) checkBorderPins(item);
+}
+
+/** `pins` / `pinPotentials` name connection points the symbol has (or border pins of a device box). */
+function checkPinNames(item: Item, def: SymbolDefinition, names: string[], field: string, library: Library): void {
+  if (names.length === 0) return;
+  // Generated symbols (PLC cards, boxes) have the pins of their data.
+  const resolved = resolveSymbol(snapshot(item), library) ?? def;
+  const known = new Set([...resolved.connections.map((c) => c.id), ...def.connections.map((c) => c.id), ...(item.borderPins ?? []).map((p) => p.id)]);
+  const unknown = names.filter((n) => !known.has(n));
+  if (unknown.length > 0) {
+    throw commandError('{field}: symbol {symbol} has no pin {pins} (pins: {known})', { field, symbol: def.id, pins: unknown.join(', '), known: [...known].join(', ') || '–' });
+  }
 }
 
 /** Border pins lie on the box outline; pin links name existing border pins. */
@@ -1158,7 +1177,7 @@ function checkBorderPins(item: Item): void {
   for (const pin of pins) {
     const length = pin.side === 'left' || pin.side === 'right' ? item.height : item.width;
     if (length !== undefined && (pin.offset < 0 || pin.offset > length)) {
-      throw commandError('Pin {pin}: offset {offset} mm is outside the box side (0 to {length} mm)', { pin: pin.designation || pin.id, offset: String(pin.offset), length: String(length) });
+      throw commandError('Pin {pin}: offset {offset} mm is outside the box side (0 to {length} mm); move the pin or make the box larger', { pin: pin.designation || pin.id, offset: String(pin.offset), length: String(length) });
     }
   }
   const ids = new Set(pins.map((p) => p.id));

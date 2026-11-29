@@ -120,8 +120,13 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     {
       description: 'Creates a new, empty project in the project folder. Fails if a project already exists.',
       inputSchema: {
-        name: z.string().min(1),
-        languages: z.array(z.string()).min(1).optional().describe('Project languages, first is displayed. Default ["de", "en"].'),
+        name: z.string().trim().min(1, 'The project needs a name').max(200),
+        languages: z
+          .array(z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'Languages are codes like "de", "en", "pt-BR"'))
+          .min(1)
+          .refine((l) => new Set(l).size === l.length, 'A language is listed twice')
+          .optional()
+          .describe('Project languages, first is displayed. Default ["de", "en"].'),
       },
     },
     ({ name, languages }) =>
@@ -272,7 +277,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     {
       description: 'Creates a schematic page.',
       inputSchema: {
-        name: z.string().describe('Page name, e.g. "5"'),
+        name: z.string().trim().min(1, 'The page needs a name').max(100).describe('Page name, e.g. "5"'),
         description: z.string().optional(),
         function: z.string().optional().describe('Structure "=" of the page, e.g. "SG"'),
         location: z.string().optional().describe('Structure "+" of the page, e.g. "10"'),
@@ -641,7 +646,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     {
       description:
         'Releases a revision (e.g. "A", default: the next letter): pages changed since the previous revision (all for the first) get its name and date in their title block, and the project state is kept as revisions/<name>.json for comparing.',
-      inputSchema: { name: z.string().optional(), date: z.string().optional().describe('YYYY-MM-DD, default today'), author: z.string().optional(), description: z.string().optional() },
+      inputSchema: { name: z.string().optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'The date is written YYYY-MM-DD, e.g. 2026-03-31').optional().describe('YYYY-MM-DD, default today'), author: z.string().optional(), description: z.string().optional() },
     },
     (args) =>
       respond(async () => {
@@ -1104,7 +1109,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     'set_card',
     {
       description: 'Assigns an I/O card (its card overview / main item) to a PLC, with slot and start addresses.',
-      inputSchema: { page: pageArg, item: z.string().describe('Item ID of the card master'), plc: z.string().optional(), slot: z.int().optional(), start: startArg.optional() },
+      inputSchema: { page: pageArg, item: z.string().describe('Item ID of the card master'), plc: z.string().optional(), slot: z.int().min(0).optional(), start: startArg.optional() },
     },
     (args) =>
       respond(() =>
@@ -1324,7 +1329,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
         lengthM: z.number().positive().optional(),
         shield: z.boolean().optional(),
         cores: z
-          .union([z.int().min(1), z.array(cableCoreSchema)])
+          .union([z.int().min(1).max(200), z.array(cableCoreSchema).max(200)])
           .optional()
           .describe('Cores when the type does not say: a number (numbered 1..n) or the list [{id, number?, color?}]'),
       },
@@ -1336,6 +1341,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
           const item = page.items.find((i) => i.id === args.item);
           if (!item || doc.library.symbol(item.symbol)?.generator !== 'cable') throw new ToolError(`Item "${args.item}" is not a cable definition line`);
           const cable = { cores: [], ...item.props?.cable } as NonNullable<NonNullable<typeof item.props>['cable']>;
+          let underived = false;
           if (args.type !== undefined) {
             cable.type = args.type;
             const generated = coresFromType(args.type, args.identification ?? 'numbers');
@@ -1343,19 +1349,31 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
               cable.cores = generated.cores;
               cable.crossSection = generated.crossSection;
               cable.coreIdentification = args.identification ?? 'numbers';
-            }
+            } else if (!args.cores) underived = true;
           }
           if (args.crossSection !== undefined) cable.crossSection = args.crossSection;
           if (args.outerDiameterMm !== undefined) cable.outerDiameterMm = args.outerDiameterMm;
           if (args.lengthM !== undefined) cable.lengthM = args.lengthM;
           if (args.shield !== undefined) cable.shield = args.shield;
           if (typeof args.cores === 'number') cable.cores = Array.from({ length: args.cores }, (_, i) => ({ id: String(i + 1), number: String(i + 1) }));
-          else if (args.cores) cable.cores = args.cores;
+          else if (args.cores) {
+            const ids = args.cores.map((c) => c.id);
+            const twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+            if (twice.length > 0) throw new ToolError(`Core IDs must be unique; used twice: ${[...new Set(twice)].join(', ')}`);
+            cable.cores = args.cores;
+          }
           doc.apply({ type: 'setItemProperties', pageId: page.id, itemId: item.id, props: { cable } });
           const view = cablesView(doc);
-          return cable.cores.length > 0
+          // A type the cores cannot be read from keeps the cores the cable had: say so.
+          return cable.cores.length > 0 && !underived
             ? view
-            : { warning: `The cores could not be derived from the type "${cable.type ?? ''}"; give them with cores (e.g. cores: 8)`, cables: view };
+            : {
+                warning:
+                  cable.cores.length > 0
+                    ? `The cores could not be derived from the type "${cable.type ?? ''}"; the cable keeps its ${cable.cores.length} cores. Give them with cores if they differ (e.g. cores: 8)`
+                    : `The cores could not be derived from the type "${cable.type ?? ''}"; give them with cores (e.g. cores: 8)`,
+                cables: view,
+              };
         }),
       ),
   );
