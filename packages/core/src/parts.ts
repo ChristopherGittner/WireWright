@@ -45,6 +45,13 @@ export function parseAmount(text: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
+/** The currency a price text names by symbol or code: `12,50 €` → EUR. */
+function currencyOf(text: string): string | undefined {
+  const symbol = /[€$£]|\b(EUR|USD|GBP|CHF)\b/i.exec(text)?.[0];
+  if (!symbol) return undefined;
+  return ({ '€': 'EUR', $: 'USD', '£': 'GBP' } as Record<string, string>)[symbol] ?? symbol.toUpperCase();
+}
+
 /** Parts from a table: CSV text or .xlsx bytes, first row with a part number column is the header. */
 export function readPartsTable(content: string | Uint8Array, language: string): PartDefinition[] {
   const table = typeof content === 'string' ? parseCsv(content) : content[0] === 0x50 && content[1] === 0x4b ? readXlsx(content) : parseCsv(decodeText(content));
@@ -78,7 +85,8 @@ export function readPartsTable(content: string | Uint8Array, language: string): 
     set('erpNumber', value('erpNumber'));
     set('unit', value('unit'));
     set('price', parseAmount(value('price')));
-    set('currency', value('currency'));
+    // No currency column: a symbol in the price ("12,50 €") names it.
+    set('currency', value('currency') || currencyOf(value('price')));
     set('priceUnit', parseAmount(value('priceUnit')) || undefined);
     set('url', value('url'));
     const supplier = value('supplier');

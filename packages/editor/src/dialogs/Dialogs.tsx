@@ -73,6 +73,7 @@ import {
   type Part,
   type LocalizedText,
   type PlcStation,
+  type Replacement,
   type PlcExportFormat,
   type Potential,
   type Medium,
@@ -3044,6 +3045,8 @@ function SaveMacroDialog() {
       .replace(/^-+|-+$/g, '');
   const ok = async () => {
     if (!macroId) return store.notify('Give the macro a name', true);
+    const existing = store.library.macro(macroId);
+    if (existing && !confirm(tr('A macro "{name}" ({id}) exists already. Replace it?', { name: localize(existing.name, language, ['en']), id: macroId }))) return;
     const macro = macroFromItems(page, selection, {
       id: macroId,
       name: { [language]: name || macroId },
@@ -3556,12 +3559,12 @@ function FindDialog() {
   const current = useEditor((s) => s.sheet);
   const [find, setFind] = useState('');
   const [replace, setReplace] = useState('');
-  const [fields, setFields] = useState<Record<string, boolean>>({ product: false, functionText: true, technicalData: false, pageDescription: false });
+  const [fields, setFields] = useState<Record<string, boolean>>({ product: false, functionText: true, technicalData: false, pageDescription: false, text: false });
   const [scope, setScope] = useState<'project' | 'page'>('project');
   const [matchCase, setMatchCase] = useState(false);
   const [language, setLanguage] = useState('');
 
-  const selectedFields = Object.entries(fields).filter(([, v]) => v).map(([k]) => k) as ('product' | 'functionText' | 'technicalData' | 'pageDescription')[];
+  const selectedFields = Object.entries(fields).filter(([, v]) => v).map(([k]) => k) as ('product' | 'functionText' | 'technicalData' | 'pageDescription' | 'text')[];
   const command: Command | null =
     find && selectedFields.length > 0
       ? {
@@ -3575,9 +3578,12 @@ function FindDialog() {
         }
       : null;
   let count = 0;
+  let changes: Replacement[] = [];
   if (command) {
     try {
-      count = doc.preview(command).result.replaced;
+      const { result } = doc.preview(command);
+      count = result.replaced;
+      changes = result.replacements ?? [];
     } catch {
       count = -1;
     }
@@ -3601,7 +3607,7 @@ function FindDialog() {
         <input value={replace} onChange={(e) => setReplace(e.target.value)} />
       </Field>
       <div className="checks">
-        {Object.entries({ product: 'Device tags (-K…)', functionText: 'Function texts', technicalData: 'Technical data', pageDescription: 'Page descriptions' }).map(([key, label]) => (
+        {Object.entries({ product: 'Device tags (-K…)', functionText: 'Function texts', technicalData: 'Technical data', pageDescription: 'Page descriptions', text: 'Free texts' }).map(([key, label]) => (
           <label key={key}>
             <input type="checkbox" checked={fields[key] ?? false} onChange={(e) => setFields({ ...fields, [key]: e.target.checked })} /> {tr(label)}
           </label>
@@ -3627,6 +3633,23 @@ function FindDialog() {
         <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> {tr('Match case')}
       </label>
       <p className="hint">{count === -1 ? tr('The replacement would create an invalid device tag.') : tr('{count} text(s) will change.', { count })}</p>
+      {changes.length > 0 && (
+        <div className="replace-preview">
+          <table>
+            <tbody>
+              {changes.slice(0, 200).map((c, i) => (
+                <tr key={i}>
+                  <td>{doc.state.pages[c.pageId]?.name ?? ''}</td>
+                  <td>{c.language ?? ''}</td>
+                  <td>{c.before}</td>
+                  <td>→ {c.after}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {changes.length > 200 && <p className="hint">{tr('… and {count} more', { count: changes.length - 200 })}</p>}
+        </div>
+      )}
     </Modal>
   );
 }

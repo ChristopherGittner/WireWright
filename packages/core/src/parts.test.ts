@@ -31,6 +31,14 @@ describe('parts database tables', () => {
     expect([parseAmount('1.234.567'), parseAmount('1,234,567'), parseAmount('1.234.567,89')]).toEqual([1234567, 1234567, 1234567.89]);
   });
 
+  it('takes the currency from the price when there is no currency column', () => {
+    expect(readPartsTable('Hersteller;Typnummer;Preis\nABB;X1;12,50 €\nABB;X2;3 USD\nABB;X3;4', 'de').map((p) => [p.price, p.currency])).toEqual([
+      [12.5, 'EUR'],
+      [3, 'USD'],
+      [4, undefined],
+    ]);
+  });
+
   it('needs a part number column', () => {
     expect(() => readPartsTable('a;b\n1;2', 'de')).toThrow(/part number/);
   });

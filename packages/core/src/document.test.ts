@@ -380,6 +380,17 @@ describe('renaming', () => {
     const item = (doc.state.pages[pageId] as SchematicPage).items.find((i) => i.id === coil)!;
     expect(item.props?.functionText).toEqual({ de: 'Förderband ein', en: 'Band on' });
   });
+
+  it('replaceTexts in free texts, listing every change for the preview', () => {
+    const { doc, pageId } = documentWithPage();
+    const note = place(doc, pageId, { symbol: 'text', props: { text: { de: 'Band 1 prüfen', en: 'Check band 1' } } });
+    const { result } = doc.preview({ type: 'replaceTexts', find: 'band 1', replace: 'Band 2', fields: ['text'] });
+    expect(result.replacements).toEqual([
+      { pageId, itemId: note, field: 'text', language: 'de', before: 'Band 1 prüfen', after: 'Band 2 prüfen' },
+      { pageId, itemId: note, field: 'text', language: 'en', before: 'Check band 1', after: 'Check Band 2' },
+    ]);
+    expect(doc.apply({ type: 'replaceTexts', find: 'band 1', replace: 'Band 2', fields: ['functionText'] }).replaced).toBe(0);
+  });
 });
 
 describe('boxes', () => {

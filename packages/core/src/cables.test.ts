@@ -32,6 +32,8 @@ describe('cores from the type designation', () => {
     const pairs = coresFromType('LiYCY 2x2x0,5');
     expect(pairs?.crossSection).toBe(0.5);
     expect(pairs?.cores.map((c) => c.id)).toEqual(['1', '2', '3', '4']);
+    // Colored: DIN 47100 pairs WH/BN, GN/YE (not the power cable colors)
+    expect(coresFromType('LiYCY 2x2x0,5', 'colors')?.cores.map((c) => c.color)).toEqual(['WH', 'BN', 'GN', 'YE']);
   });
 });
 

@@ -17,7 +17,7 @@ export * from './reports.js';
 export * from './storage.js';
 export * from './document.js';
 export { commandSchema, type Command, type CommandType, type CommandOf } from './commands/schema.js';
-export { CommandError, itemStyle, sameStructureGroup, type ApplyResult } from './commands/apply.js';
+export { CommandError, itemStyle, sameStructureGroup, type ApplyResult, type Replacement } from './commands/apply.js';
 export * from './references.js';
 export * from './symbols.js';
 export * from './plc.js';

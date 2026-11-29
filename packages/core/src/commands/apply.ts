@@ -60,6 +60,17 @@ export interface ApplyResult {
   created: string[];
   /** Number of texts changed by `replaceTexts`. */
   replaced: number;
+  /** The texts `replaceTexts` changed (for a preview). */
+  replacements?: Replacement[];
+}
+
+export interface Replacement {
+  pageId: string;
+  itemId?: string;
+  field: 'product' | 'functionText' | 'technicalData' | 'pageDescription' | 'text';
+  language?: string;
+  before: string;
+  after: string;
 }
 
 export interface ApplyContext {
@@ -1429,28 +1440,33 @@ function replaceTexts(draft: DraftState, cmd: CommandOf<'replaceTexts'>, ctx: Ap
   const fields = new Set(cmd.fields);
   for (const id of cmd.pageIds ?? []) getPage(draft, id);
   const pageIds = cmd.pageIds ?? draft.project.pages;
+  const replacements = (ctx.result.replacements ??= []);
 
-  const replaceString = (text: string): string => {
+  type Where = Omit<Replacement, 'before' | 'after' | 'language'>;
+  const replaceString = (text: string, where: Where, language?: string): string => {
     const next = text.replace(pattern, () => cmd.replace);
-    if (next !== text) ctx.result.replaced++;
+    if (next !== text) {
+      ctx.result.replaced++;
+      replacements.push({ ...where, ...(language !== undefined ? { language } : {}), before: text, after: next });
+    }
     return next;
   };
-  const replaceText = (text: LocalizedText): LocalizedText => {
-    if (typeof text === 'string') return replaceString(text);
+  const replaceText = (text: LocalizedText, where: Where): LocalizedText => {
+    if (typeof text === 'string') return replaceString(text, where);
     const next: Record<string, string> = { ...text };
     for (const [lang, value] of Object.entries(text)) {
-      if (cmd.language === undefined || cmd.language === lang) next[lang] = replaceString(value);
+      if (cmd.language === undefined || cmd.language === lang) next[lang] = replaceString(value, where, lang);
     }
     return next;
   };
 
   for (const pageId of pageIds) {
     const page = getPage(draft, pageId);
-    if (fields.has('pageDescription') && page.description !== undefined) page.description = replaceText(page.description);
+    if (fields.has('pageDescription') && page.description !== undefined) page.description = replaceText(page.description, { pageId, field: 'pageDescription' });
     if (page.type !== 'schematic') continue;
     for (const item of page.items) {
       if (fields.has('product') && item.tag?.product) {
-        const product = replaceString(item.tag.product);
+        const product = replaceString(item.tag.product, { pageId, itemId: item.id, field: 'product' });
         if (!tagValueSchema.safeParse(product).success) {
           throw commandError('Replacing gives the invalid device tag "-{product}"', { product });
         }
@@ -1458,7 +1474,11 @@ function replaceTexts(draft: DraftState, cmd: CommandOf<'replaceTexts'>, ctx: Ap
       }
       for (const field of ['functionText', 'technicalData'] as const) {
         const value = item.props?.[field];
-        if (fields.has(field) && value !== undefined && item.props) item.props[field] = replaceText(value);
+        if (fields.has(field) && value !== undefined && item.props) item.props[field] = replaceText(value, { pageId, itemId: item.id, field });
+      }
+      // Free texts (wirewright.text)
+      if (fields.has('text') && item.props?.text !== undefined && ctx.library.symbol(item.symbol)?.function === 'text') {
+        item.props.text = replaceText(item.props.text, { pageId, itemId: item.id, field: 'text' });
       }
     }
   }

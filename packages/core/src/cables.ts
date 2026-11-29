@@ -34,11 +34,14 @@ export function formatWireNumber(format: string, values: Record<'page' | 'column
   return format.replace(/\{(page|column|row|counter)\}/g, (_, key: keyof typeof values) => values[key]);
 }
 
+/** Core colors of data cables (LiYCY, LiYCY-TP) by DIN 47100, in core order. */
+const DIN47100 = ['WH', 'BN', 'GN', 'YE', 'GY', 'PK', 'BU', 'RD', 'BK', 'VT', 'GYPK', 'RDBU', 'WHGN', 'BNGN', 'WHYE', 'YEBN', 'WHGY', 'GYBN', 'WHPK', 'PKBN'];
+
 /**
  * Cores of a cable from its type designation: `5G1.5` (5 cores, one
  * green-yellow, 1.5 mm²), `7x0.75` (no green-yellow core) or `2x2x0.5` (two
- * pairs: 4 cores). Colors follow
- * HD 308 for up to 5 cores; otherwise, or when asked for, cores are numbered.
+ * pairs: 4 cores). Colors follow HD 308 for up to 5 cores, DIN 47100 for
+ * pairs and triples (up to 20 cores); otherwise, or when asked for, cores are numbered.
  */
 export function coresFromType(type: string, identification: 'numbers' | 'colors' | 'both' = 'numbers'): { cores: CableCore[]; crossSection: number } | undefined {
   // Pairs or triples first: `2x2x0.5` is 4 cores of 0.5 mm².
@@ -49,7 +52,8 @@ export function coresFromType(type: string, identification: 'numbers' | 'colors'
   const withPe = m[2]!.toUpperCase() === 'G';
   const crossSection = Number(m[3]!.replace(',', '.'));
   if (count < 1 || count > 100 || !(crossSection > 0)) return undefined;
-  const colors = identification !== 'numbers' ? HD308[`${count}${withPe ? 'G' : 'x'}`] : undefined;
+  // Pairs (data cables like LiYCY-TP) are colored by DIN 47100, power cables by HD 308.
+  const colors = identification === 'numbers' ? undefined : twisted ? (count <= DIN47100.length ? DIN47100 : undefined) : HD308[`${count}${withPe ? 'G' : 'x'}`];
   const cores: CableCore[] = [];
   const numbered = withPe ? count - 1 : count;
   for (let i = 0; i < numbered; i++) {

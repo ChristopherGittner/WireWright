@@ -372,7 +372,7 @@ export const commandSchema = z.discriminatedUnion('type', [
     type: z.literal('replaceTexts'),
     find: z.string().min(1),
     replace: z.string(),
-    fields: z.array(z.enum(['product', 'functionText', 'technicalData', 'pageDescription'])).min(1),
+    fields: z.array(z.enum(['product', 'functionText', 'technicalData', 'pageDescription', 'text'])).min(1),
     pageIds: z.array(idSchema).optional(),
     /** Only this language of translated texts; default: all languages. */
     language: z.string().optional(),
