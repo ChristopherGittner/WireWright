@@ -390,6 +390,9 @@ describe('renaming', () => {
       { pageId, itemId: note, field: 'text', language: 'en', before: 'Check band 1', after: 'Check Band 2' },
     ]);
     expect(doc.apply({ type: 'replaceTexts', find: 'band 1', replace: 'Band 2', fields: ['functionText'] }).replaced).toBe(0);
+    // Whole words: not inside "Förderband"
+    place(doc, pageId, { symbol: 'text', props: { text: 'Förderband, Band ab.' } });
+    expect(doc.preview({ type: 'replaceTexts', find: 'band', replace: 'Riemen', fields: ['text'], wholeWord: true, language: 'de' }).result.replacements?.map((r) => r.after)).toEqual(['Riemen 1 prüfen', 'Förderband, Riemen ab.']);
   });
 });
 

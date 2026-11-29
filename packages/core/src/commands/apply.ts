@@ -1436,7 +1436,9 @@ function isDeviceBox(symbol: string, library: Library): boolean {
 // Texts
 
 function replaceTexts(draft: DraftState, cmd: CommandOf<'replaceTexts'>, ctx: ApplyContext): void {
-  const pattern = new RegExp(escapeRegExp(cmd.find), cmd.matchCase ? 'g' : 'gi');
+  const word = '[\\p{L}\\p{N}_]';
+  const source = cmd.wholeWord ? `(?<!${word})${escapeRegExp(cmd.find)}(?!${word})` : escapeRegExp(cmd.find);
+  const pattern = new RegExp(source, cmd.matchCase ? 'gu' : 'giu');
   const fields = new Set(cmd.fields);
   for (const id of cmd.pageIds ?? []) getPage(draft, id);
   const pageIds = cmd.pageIds ?? draft.project.pages;

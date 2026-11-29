@@ -3562,6 +3562,7 @@ function FindDialog() {
   const [fields, setFields] = useState<Record<string, boolean>>({ product: false, functionText: true, technicalData: false, pageDescription: false, text: false });
   const [scope, setScope] = useState<'project' | 'page'>('project');
   const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
   const [language, setLanguage] = useState('');
 
   const selectedFields = Object.entries(fields).filter(([, v]) => v).map(([k]) => k) as ('product' | 'functionText' | 'technicalData' | 'pageDescription' | 'text')[];
@@ -3573,6 +3574,7 @@ function FindDialog() {
           replace,
           fields: selectedFields,
           matchCase,
+          ...(wholeWord ? { wholeWord } : {}),
           ...(scope === 'page' && current ? { pageIds: [current.pageId] } : {}),
           ...(language ? { language } : {}),
         }
@@ -3631,6 +3633,9 @@ function FindDialog() {
       </div>
       <label>
         <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> {tr('Match case')}
+      </label>
+      <label>
+        <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} /> {tr('Whole words only')}
       </label>
       <p className="hint">{count === -1 ? tr('The replacement would create an invalid device tag.') : tr('{count} text(s) will change.', { count })}</p>
       {changes.length > 0 && (

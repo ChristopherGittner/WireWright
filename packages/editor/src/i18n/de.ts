@@ -147,6 +147,7 @@ export const de: Record<string, string> = {
   "Could not save to the library folder: {error}": "Speichern im Bibliotheksordner fehlgeschlagen: {error}",
   "A macro \"{name}\" ({id}) exists already. Replace it?": "Ein Makro „{name}“ ({id}) gibt es schon. Ersetzen?",
   "Free texts": "Freie Texte",
+  "Whole words only": "Nur ganze Wörter",
   "… and {count} more": "… und {count} weitere",
   "Saved in the project, but not in the library folder: {error}": "Im Projekt gespeichert, aber nicht im Bibliotheksordner: {error}",
   "Counter (-K1, -K2 …)": "Zähler (-K1, -K2 …)",

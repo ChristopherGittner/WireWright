@@ -377,6 +377,8 @@ export const commandSchema = z.discriminatedUnion('type', [
     /** Only this language of translated texts; default: all languages. */
     language: z.string().optional(),
     matchCase: z.boolean().optional(),
+    /** Only where the text is a word of its own (not "Band" in "Förderband"). */
+    wholeWord: z.boolean().optional(),
   }),
 ]);
 

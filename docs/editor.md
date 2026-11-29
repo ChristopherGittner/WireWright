@@ -225,7 +225,7 @@ device". The editor decides by function:
 
 - **Find and replace (Ctrl+H)** in device tags, function texts, technical
   data, page descriptions and free texts. Filters: whole project or current
-  page; text type; language; match case. Lists every change (page, language,
+  page; text type; language; match case; whole words. Lists every change (page, language,
   before → after) before applying them as one undo step.
 - **Renumber devices** renames devices by the current page and column
   (`-5K3`, `-5K3.1`, …). First choose the pages (all by default), then review
