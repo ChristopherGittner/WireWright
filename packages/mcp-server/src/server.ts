@@ -1513,7 +1513,9 @@ function cablesView(doc: ProjectDocument) {
     cores: c.cable.cores.map((core) => {
       const a = c.assignments.find((x) => x.core.id === core.id);
       const wire = a ? doc.wires().byNet.get(a.net) : undefined;
-      return { core: core.id, number: core.number, color: core.color, wire: wire?.number, connects: wire?.ends, spare: !a };
+      // The pins on either side of the cable (the conductor may go on to other places).
+      const connects = a && (a.sides[0].length > 0 || a.sides[1].length > 0) ? a.sides : wire?.ends;
+      return { core: core.id, number: core.number, color: core.color, wire: wire?.number, connects, spare: !a };
     }),
   }));
 }

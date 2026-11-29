@@ -142,6 +142,24 @@ describe('wires', () => {
     expect(doc.check().map((i) => i.code)).toContain('wire.duplicateNumber');
   });
 
+  it('cable diagram: a core joins the pins on each side of the cable, not the whole conductor', () => {
+    const { doc, pageId } = documentWithPage();
+    doc.apply([
+      // Two 0V points, each to a device: one conductor (0V), only the left wire runs in the cable.
+      { type: 'placeSymbol', pageId, symbol: 'potential', x: 100, y: 40, props: { name: '0V' } },
+      { type: 'placeSymbol', pageId, symbol: 'blackbox', x: 100, y: 120, tag: { product: 'A1' } },
+      { type: 'placeSymbol', pageId, symbol: 'potential', x: 200, y: 40, props: { name: '0V' } },
+      { type: 'placeSymbol', pageId, symbol: 'blackbox', x: 200, y: 120, tag: { product: 'A2' } },
+      { type: 'placeSymbol', pageId, symbol: 'cable', x: 90, y: 80, width: 50, tag: { product: 'W1' }, props: { cable: { type: '3G1.5', ...coresFromType('3G1.5', 'colors')! } } },
+    ]);
+    const rows = reportRows('cableDiagram', doc.reportContext());
+    expect(rows[0]).toMatchObject({ core: '1', from: '0V', to: '=SG+10-A1:1' });
+    expect(reportRows('wireList', doc.reportContext()).map((r) => [r.from, r.to])).toEqual([
+      ['=SG+10-A1:1', '0V'],
+      ['=SG+10-A2:1', '0V'],
+    ]);
+  });
+
   it('wire list and cable diagram rows', () => {
     const { doc } = cableProject();
     const ctx = doc.reportContext();

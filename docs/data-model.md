@@ -851,7 +851,9 @@ still follows its coil).
   green-yellow core not on PE, core used twice, unknown core.
 - Reports: cable overview (type, used/total cores, route by location,
   length) and cable diagram (core by core: color, cross-section, from, to,
-  wire number).
+  wire number). From and to are the pins reached on each side of the place
+  where the cable line crosses the wire (above / left of it first), not every
+  end of the conductor: a core on 0V joins its two pins, not all of 0V.
 
 ## Wires and wire numbers
 

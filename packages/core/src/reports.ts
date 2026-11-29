@@ -407,7 +407,7 @@ function cableOverviewRows(ctx: ReportContext): ReportRow[] {
   return [...ctx.cables.cables]
     .sort((a, b) => naturalCompare(a.device, b.device))
     .map((c) => {
-      const ends = c.assignments.flatMap((a) => ctx.wires.byNet.get(a.net)?.ends ?? []);
+      const ends = c.assignments.flatMap((a) => [...a.sides[0], ...a.sides[1]]);
       const locations = [...new Set(ends.map((e) => /\+([^-:=]+)/.exec(e)?.[1]).filter((l): l is string => l !== undefined))];
       return {
         cable: c.device,
@@ -431,8 +431,13 @@ function cableDiagramRows(ctx: ReportContext): ReportRow[] {
         core: core.number ?? core.id,
         color: core.color ?? '',
         crossSection: formatCrossSection(core.crossSection ?? c.cable.crossSection ?? 0, ctx.state.project.settings.displayLanguage),
-        from: wire?.ends[0] ?? '',
-        to: wire?.ends.slice(1).join(', ') ?? (assignment ? '' : localize({ de: 'Reserve', en: 'spare' }, ctx.state.project.settings.displayLanguage, ['en'])),
+        // The pins on each side of the cable, not the whole conductor (0V goes to many places).
+        from: assignment ? (assignment.sides[0].length > 0 || assignment.sides[1].length > 0 ? assignment.sides[0].join(', ') : (wire?.ends[0] ?? '')) : '',
+        to: assignment
+          ? assignment.sides[0].length > 0 || assignment.sides[1].length > 0
+            ? assignment.sides[1].join(', ')
+            : (wire?.ends.slice(1).join(', ') ?? '')
+          : localize({ de: 'Reserve', en: 'spare' }, ctx.state.project.settings.displayLanguage, ['en']),
         wire: wire?.number ?? '',
       });
     }

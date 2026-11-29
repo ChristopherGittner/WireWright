@@ -72,6 +72,12 @@ export interface CoreAssignment {
   net: string;
   /** Set by a wire marker rather than by position. */
   explicit: boolean;
+  /**
+   * The pins (and potentials) the core joins: those reached on each side of the place where the
+   * cable line crosses the conductor, e.g. `[['-X1:3'], ['-M1:U1']]`. The rest of the net (other
+   * wires of 0V …) is not in the cable.
+   */
+  sides: [string[], string[]];
 }
 
 export interface CableInfo {
@@ -101,6 +107,7 @@ export function buildCableIndex(state: ProjectState, library: Library, devices: 
     const type = potentials.find((p) => p.name === potentialOfNet.get(net))?.type;
     return type === 'PE' || type === 'PEN';
   };
+  const endLabel = endLabels(items, library, connectivity);
   const cables: CableInfo[] = [];
   const byNet = new Map<string, { cable: CableInfo; core: CableCore }>();
   const issues: Issue[] = [];
@@ -117,10 +124,19 @@ export function buildCableIndex(state: ProjectState, library: Library, devices: 
     }
     lines.sort((a, b) => (pageOrder.get(a.pageId) ?? 0) - (pageOrder.get(b.pageId) ?? 0) || Number(b.role === 'main') - Number(a.role === 'main'));
     const crossed: string[] = [];
+    /** Net → the conductor piece the cable line crosses first. */
+    const crossing = new Map<string, { a: string; b: string }>();
     for (const f of lines) {
       const { page, item } = items.get(f.itemId)!;
-      for (const net of crossedNets(page, item, connectivity)) if (!crossed.includes(net)) crossed.push(net);
+      for (const hit of cableCrossings(page, item, connectivity)) {
+        if (!crossed.includes(hit.net)) crossed.push(hit.net);
+        if (!crossing.has(hit.net)) crossing.set(hit.net, hit);
+      }
     }
+    const sides = (net: string): [string[], string[]] => {
+      const hit = crossing.get(net);
+      return hit ? [endsFrom(hit.a, hit.b, connectivity, endLabel), endsFrom(hit.b, hit.a, connectivity, endLabel)] : [[], []];
+    };
 
     const info: CableInfo = { device: device.key, pageId: main.page.id, itemId: main.item.id, cable, lines: lines.map((f) => ({ pageId: f.pageId, itemId: f.itemId })), assignments: [] };
     const used = new Set<string>();
@@ -140,7 +156,7 @@ export function buildCableIndex(state: ProjectState, library: Library, devices: 
         issues.push({ severity: 'error', code: 'cable.coreUsedTwice', ...issueMessage('{device}: core {core} is used twice', { device: device.key, core: core.id }), pageId: main.page.id, itemId: main.item.id, device: device.key });
       }
       used.add(core.id);
-      info.assignments.push({ core, net, explicit: true });
+      info.assignments.push({ core, net, explicit: true, sides: sides(net) });
     }
     // Then by position: PE conductors to the green-yellow core, the others in order.
     for (const net of pending) {
@@ -158,7 +174,7 @@ export function buildCableIndex(state: ProjectState, library: Library, devices: 
         continue;
       }
       used.add(core.id);
-      info.assignments.push({ core, net, explicit: false });
+      info.assignments.push({ core, net, explicit: false, sides: sides(net) });
     }
     for (const a of info.assignments) {
       if (a.explicit && isGnye(a.core) !== isPe(a.net)) {
@@ -176,10 +192,10 @@ export function crossedNets(page: SchematicPage, item: Item, connectivity: Conne
   return [...new Set(cableCrossings(page, item, connectivity).map((h) => h.net))];
 }
 
-/** Where a cable definition line crosses connection lines: position along the line (x or y) and net. */
-export function cableCrossings(page: SchematicPage, item: Item, connectivity: Connectivity): { at: number; net: string }[] {
+/** Where a cable definition line crosses connection lines: position along the line (x or y), net and the crossed piece (`a` above or left of the line). */
+export function cableCrossings(page: SchematicPage, item: Item, connectivity: Connectivity): { at: number; net: string; a: string; b: string }[] {
   const { vertical, length } = cableLine(item);
-  const hits: { at: number; net: string }[] = [];
+  const hits: { at: number; net: string; a: string; b: string }[] = [];
   for (const s of connectivity.segments) {
     if (s.pageId !== page.id) continue;
     const net = connectivity.netOf.get(s.a);
@@ -187,14 +203,52 @@ export function cableCrossings(page: SchematicPage, item: Item, connectivity: Co
     if (net === undefined || connectivity.points.get(s.a)?.medium === 'fluid') continue;
     if (!vertical && s.x1 === s.x2) {
       const [y1, y2] = [Math.min(s.y1, s.y2), Math.max(s.y1, s.y2)];
-      if (s.x1 > item.x && s.x1 < item.x + length && y1 < item.y && y2 > item.y) hits.push({ at: s.x1, net });
+      if (s.x1 > item.x && s.x1 < item.x + length && y1 < item.y && y2 > item.y) hits.push({ at: s.x1, net, ...(s.y1 <= s.y2 ? { a: s.a, b: s.b } : { a: s.b, b: s.a }) });
     }
     if (vertical && s.y1 === s.y2) {
       const [x1, x2] = [Math.min(s.x1, s.x2), Math.max(s.x1, s.x2)];
-      if (s.y1 > item.y && s.y1 < item.y + length && x1 < item.x && x2 > item.x) hits.push({ at: s.y1, net });
+      if (s.y1 > item.y && s.y1 < item.y + length && x1 < item.x && x2 > item.x) hits.push({ at: s.y1, net, ...(s.x1 <= s.x2 ? { a: s.a, b: s.b } : { a: s.b, b: s.a }) });
     }
   }
   return hits.sort((a, b) => a.at - b.at);
+}
+
+/** The label of a point that ends a wire: a device pin (`-K1:13`), a potential point or earth symbol (`L1`, `PE`). */
+function endLabels(items: Map<string, { page: SchematicPage; item: Item }>, library: Library, connectivity: Connectivity): (key: string) => string | undefined {
+  return (key) => {
+    const point = connectivity.points.get(key);
+    const entry = point && !point.inner ? items.get(point.itemId) : undefined;
+    const def = entry && resolveSymbol(entry.item, library);
+    if (!entry || !def) return undefined;
+    if (def.function === 'connection.potential' || def.function === 'connection.earth') {
+      const name = entry.item.props?.name;
+      return typeof name === 'string' && name !== '' ? name : def.function === 'connection.earth' ? 'PE' : undefined;
+    }
+    return def.defaultRole === 'none' ? undefined : pinLabel(entry.page, entry.item, point!, library);
+  };
+}
+
+/** The ends reached from `start` along conductors without passing `behind` (the other side), nearest only. */
+function endsFrom(start: string, behind: string, connectivity: Connectivity, endLabel: (key: string) => string | undefined): string[] {
+  const found: string[] = [];
+  const seen = new Set([start, behind]);
+  const queue = [start];
+  while (queue.length > 0) {
+    const key = queue.shift()!;
+    const label = endLabel(key);
+    if (label !== undefined) {
+      if (!found.includes(label)) found.push(label);
+      continue;
+    }
+    if (connectivity.points.get(key)?.inner) continue;
+    for (const next of connectivity.wiring.get(key) ?? []) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return found;
 }
 
 function isGnye(core: CableCore): boolean {
