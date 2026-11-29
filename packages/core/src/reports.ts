@@ -389,15 +389,18 @@ function terminalDiagramRows(ctx: ReportContext): ReportRow[] {
 function wireRows(ctx: ReportContext): ReportRow[] {
   return [...ctx.wires.wires]
     .sort((a, b) => naturalCompare(a.number, b.number))
-    .map((w) => ({
-      number: w.number,
-      from: w.ends[0] ?? '',
-      to: w.ends.slice(1).join(', '),
-      color: w.color,
-      crossSection: formatCrossSection(w.crossSection, ctx.state.project.settings.displayLanguage),
-      potential: w.potential ?? '',
-      cable: w.cable ? `${w.cable.device}:${w.cable.core}` : '',
-    }));
+    .flatMap((w) => {
+      const row = {
+        number: w.number,
+        color: w.color,
+        crossSection: formatCrossSection(w.crossSection, ctx.state.project.settings.displayLanguage),
+        potential: w.potential ?? '',
+        cable: w.cable ? `${w.cable.device}:${w.cable.core}` : '',
+      };
+      // One row per wire, point to point; a conductor with no pair of ends drawn keeps one row.
+      if (w.connections.length > 0) return w.connections.map(([from, to]) => ({ ...row, from, to }));
+      return [{ ...row, from: w.ends[0] ?? '', to: w.ends.slice(1).join(', ') }];
+    });
 }
 
 function cableOverviewRows(ctx: ReportContext): ReportRow[] {

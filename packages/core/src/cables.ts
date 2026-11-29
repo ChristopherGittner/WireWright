@@ -223,6 +223,11 @@ export interface WireInfo {
   column: number;
   /** Device pins on this conductor, e.g. `-3K2:13`. */
   ends: string[];
+  /**
+   * The conductor point to point: pairs of ends (device pins, potential points) wired directly,
+   * through junctions and other connection symbols only, chained where the drawing allows.
+   */
+  connections: [string, string][];
   color: string;
   crossSection: number;
   potential?: string;
@@ -288,6 +293,10 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
   const ends = new Map<string, Set<string>>();
   /** Potential points (L1, 24V) and earth symbols a conductor is drawn to. */
   const potentialEnds = new Map<string, Set<string>>();
+  /** Point key → label of every end (device pin or potential point), per net. */
+  const endPoints = new Map<string, Map<string, string>>();
+  const potentialPoints = new Set<string>();
+  const addEnd = (net: string, key: string, label: string) => endPoints.set(net, (endPoints.get(net) ?? new Map<string, string>()).set(key, label));
   for (const [key, net] of connectivity.netOf) {
     if (!first.has(net)) continue;
     const point = connectivity.points.get(key);
@@ -296,11 +305,16 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
     if (!entry || !def) continue;
     if (def.function === 'connection.potential' || def.function === 'connection.earth') {
       const name = typeof entry.item.props?.name === 'string' && entry.item.props.name !== '' ? entry.item.props.name : def.function === 'connection.earth' ? 'PE' : undefined;
-      if (name !== undefined) potentialEnds.set(net, (potentialEnds.get(net) ?? new Set<string>()).add(name));
+      if (name !== undefined) {
+        potentialEnds.set(net, (potentialEnds.get(net) ?? new Set<string>()).add(name));
+        addEnd(net, key, name);
+        potentialPoints.add(key);
+      }
       continue;
     }
     if (def.defaultRole === 'none') continue;
     const label = pinLabel(entry.page, entry.item, point!, library);
+    addEnd(net, key, label);
     const list = ends.get(net);
     if (list) list.add(label);
     else ends.set(net, new Set([label]));
@@ -364,12 +378,80 @@ export function buildWireIndex(state: ProjectState, library: Library, connectivi
       crossSection: marker?.crossSection ?? inCable?.core.crossSection ?? inCable?.cable.cable.crossSection ?? potentialWire?.crossSection ?? settings.defaultWire.crossSection,
       ...(potential ? { potential } : {}),
       ...(inCable ? { cable: { device: inCable.cable.device, core: inCable.core.id } } : {}),
+      connections: pointToPoint(endPoints.get(net) ?? new Map(), potentialPoints, connectivity, pageOrder),
       markers: (markers.get(net) ?? []).map((m) => ({ pageId: m.pageId, itemId: m.itemId })),
     };
     wires.push(info);
     byNet.set(net, info);
   }
   return { wires, byNet, issues };
+}
+
+/**
+ * Pairs of ends wired directly to each other. Ends meeting at a junction are all wired directly;
+ * of those pairs a chain is kept (each end with as few wires as possible, in drawing order), as
+ * the conductor would be wired: -K1:13 → -K2:13 → -X1:3 instead of a star. Ends of the same name
+ * (a PLC pin drawn on the card and as an I/O point, two 0V points) are one end.
+ */
+function pointToPoint(ends: Map<string, string>, potentialPoints: Set<string>, connectivity: Connectivity, pageOrder: Map<string, number>): [string, string][] {
+  const position = (key: string) => connectivity.points.get(key);
+  const keys = [...ends.keys()].sort((a, b) => {
+    const p = position(a)!;
+    const q = position(b)!;
+    return (pageOrder.get(p.pageId) ?? 0) - (pageOrder.get(q.pageId) ?? 0) || p.x - q.x || p.y - q.y || a.localeCompare(b);
+  });
+  // Labels in drawing order (first drawn place of each).
+  const order = [...new Set(keys.map((key) => ends.get(key)!))];
+  const rank = new Map(order.map((label, i) => [label, i]));
+  const potentials = new Set([...potentialPoints].filter((key) => ends.has(key)).map((key) => ends.get(key)!));
+  // Ends reached from each end along conductors, not passing through other ends or devices.
+  const direct = new Map<string, Set<string>>(order.map((label) => [label, new Set<string>()]));
+  for (const start of keys) {
+    const own = ends.get(start)!;
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      for (const next of connectivity.wiring.get(queue.shift()!) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        const label = ends.get(next);
+        if (label === undefined) {
+          if (!position(next)?.inner) queue.push(next);
+        } else if (label !== own) {
+          direct.get(own)!.add(label);
+          direct.get(label)!.add(own);
+        }
+      }
+    }
+  }
+  const wires = new Map<string, number>();
+  const linked = new Map<string, number>();
+  // Fewest wires at the end already linked first, then drawing order, then the end linked last (a chain, not a star).
+  const compare = ([from, to]: [string, string], [bestFrom, bestTo]: [string, string]) =>
+    (wires.get(from) ?? 0) - (wires.get(bestFrom) ?? 0) || rank.get(to)! - rank.get(bestTo)! || linked.get(bestFrom)! - linked.get(from)!;
+  const pairs: [string, string][] = [];
+  for (const root of order) {
+    if (linked.has(root)) continue;
+    linked.set(root, linked.size);
+    const group = [root];
+    for (;;) {
+      let best: [string, string] | undefined;
+      for (const from of group) {
+        for (const to of direct.get(from)!) {
+          if (!linked.has(to) && (!best || compare([from, to], best) < 0)) best = [from, to];
+        }
+      }
+      if (!best) break;
+      const [from, to] = best;
+      linked.set(to, linked.size);
+      group.push(to);
+      wires.set(from, (wires.get(from) ?? 0) + 1);
+      wires.set(to, (wires.get(to) ?? 0) + 1);
+      // From a device pin to the potential (L1, PE), not the other way round.
+      pairs.push(potentials.has(from) && !potentials.has(to) ? [to, from] : [from, to]);
+    }
+  }
+  return pairs;
 }
 
 function itemIndex(state: ProjectState): Map<string, { page: SchematicPage; item: Item }> {

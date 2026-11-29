@@ -877,7 +877,11 @@ name. A device (or terminal) ends a wire.
 - Checks: one conductor with several numbers, one number on several
   conductors.
 - Report: wire list (number, from, to, color, cross-section, potential, cable
-  core).
+  core), one row per wire point to point: ends drawn to one junction are
+  chained (`-K1:13 → -K2:13 → -X1:3`, each pin with as few wires as possible),
+  and every row of a conductor carries its number. A pin wired to a potential
+  point or earth symbol ends at the potential (`-K1:A2 → 0V`). A PLC pin drawn
+  on the card and as an I/O point is one end.
 
 ## Terminal strips
 

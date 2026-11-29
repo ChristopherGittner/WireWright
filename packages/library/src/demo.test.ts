@@ -1,4 +1,4 @@
-import { placePlcCommand, ProjectDocument, suggestionLists, type SchematicPage } from '@wirewright/core';
+import { placePlcCommand, ProjectDocument, reportRows, suggestionLists, type SchematicPage } from '@wirewright/core';
 import { describe, expect, it } from 'vitest';
 import { createDemoProject, createStandardLibrary } from './index.js';
 
@@ -81,6 +81,20 @@ describe('demo project', () => {
     ]);
     expect(dq?.channels[0]).toMatchObject({ address: 'Q10.0', function: { de: 'Schmierventil', en: 'Lubrication valve' } });
     expect(doc.sheets().sheets.find((s) => s.pageId === 'p_io')?.rows).toHaveLength(16);
+  });
+
+  it('wire list: one row per wire, chained at junctions, ending at the potential', () => {
+    const rows = reportRows('wireList', doc.reportContext()).map((r) => `${r.number} ${r.from} → ${r.to}`);
+    expect(rows.filter((r) => r.startsWith('3.2.'))).toEqual([
+      '3.2.1 =FB+CAB1-3S2:12 → =FB+CAB1-3S2.1:11',
+      '3.2.2 =FB+CAB1-3S2.1:12 → =FB+CAB1-3S2.2:13',
+      '3.2.2 =FB+CAB1-3S2.2:13 → =FB+CAB1-3Q2:13',
+      '3.2.3 =FB+CAB1-3S2.2:14 → =FB+CAB1-3Q2:A1',
+      '3.2.3 =FB+CAB1-3Q2:A1 → =FB+CAB1-3Q2:14',
+    ]);
+    expect(rows).toContain('2.7.3 =FB+CAB1-3K7:A2 → 0V');
+    // A PLC pin drawn on the card and as an I/O point is one end, not a wire to itself.
+    expect(rows.filter((r) => r.split(' ')[1] === r.split(' ')[3])).toEqual([]);
   });
 });
 
