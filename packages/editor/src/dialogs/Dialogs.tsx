@@ -741,7 +741,7 @@ function ItemDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'item' }> }) {
               {role === 'main' && !def?.generator && (
                 <Field label={tr('Contact template')}>
                   <select value={template} onChange={(e) => setTemplate(e.target.value)}>
-                    <option value="">{single.props?.contacts ? `${single.props.contacts.length} contacts (keep)` : 'none'}</option>
+                    <option value="">{single.props?.contacts ? tr('{count} contacts (keep)', { count: single.props.contacts.length }) : tr('None')}</option>
                     {single.props?.contacts && <option value={NO_TEMPLATE}>{tr('none (remove the contact list)')}</option>}
                     {store.library.templates().map((t) => (
                       <option key={t.id} value={t.id}>

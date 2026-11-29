@@ -327,7 +327,11 @@ function emptyChanges(): ChangeSet {
 
 function validateCommand(command: unknown): Command {
   const result = commandSchema.safeParse(command);
-  if (!result.success) throw new CommandError(`Invalid command:\n${z.prettifyError(result.error)}`);
+  if (!result.success) {
+    // For the user: the first problem as a translatable text ("Tag values may only contain …").
+    const first = result.error.issues[0];
+    throw new CommandError(`Invalid command:\n${z.prettifyError(result.error)}`, { template: '{problem}', values: { problem: first?.message ?? 'Invalid input' }, translate: ['problem'] });
+  }
   return result.data;
 }
 

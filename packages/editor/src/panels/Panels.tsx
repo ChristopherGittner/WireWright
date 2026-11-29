@@ -988,6 +988,8 @@ export function IssuesPanel() {
       <span className="message">
         {issueText(issue)}
         {issue.acknowledged?.note && <span className="ack-note"> – {issue.acknowledged.note}</span>}
+        {/* Where it is: the page (its full name with structure) */}
+        {issue.pageId && doc.state.pages[issue.pageId] && <span className="issue-page"> · {pageFullName(doc.state.pages[issue.pageId]!)}</span>}
       </span>
       {issue.acknowledged ? (
         <button
