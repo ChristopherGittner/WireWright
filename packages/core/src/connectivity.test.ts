@@ -103,6 +103,11 @@ describe('potentials', () => {
     expect(potential(doc, 'i_a1:a')?.conflict).toEqual(['L1', 'N']);
   });
 
+  it('an unnamed potential definition point is a warning', () => {
+    const { doc } = setup({ id: 'i_d', symbol: 'potentialDefinition', x: 100, y: 60 });
+    expect(codes(doc)).toContain('potentialDefinition.unnamed');
+  });
+
   it('renaming a potential renames its potential points and pin potentials; one undo step', () => {
     const { doc, pageId } = setup(...currentPath);
     doc.apply({ type: 'setItemProperties', pageId, itemId: 'i_k', pinPotentials: { '2': 'N' } } as never);

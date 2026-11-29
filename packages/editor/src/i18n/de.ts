@@ -152,6 +152,8 @@ export const de: Record<string, string> = {
   "Revision names may only contain letters, digits, \".\", \"_\" and \"-\"": "Revisionsnamen dürfen nur Buchstaben, Ziffern, „.“, „_“ und „-“ enthalten",
   "Devices as bought, with all their symbols; while placing, Tab steps to the next function": "Geräte wie gekauft, mit allen ihren Symbolen; beim Platzieren springt Tab zur nächsten Funktion",
   "{count} contacts (keep)": "{count} Kontakte (beibehalten)",
+  "Potential definition point has no potential name": "Potenzialdefinitionspunkt hat keinen Potenzialnamen",
+  "Current page only": "Nur aktuelle Seite",
   "Free texts": "Freie Texte",
   "Arrow keys / Shift+arrow": "Pfeiltasten / Umschalt+Pfeil",
   "Move the selection one grid step / five grid steps": "Auswahl um einen / fünf Rasterschritte verschieben",

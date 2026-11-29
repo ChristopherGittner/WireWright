@@ -307,6 +307,9 @@ export function buildConnectivity(state: ProjectState, library: Library): Connec
           continue;
         case 'connection.potentialDefinition':
           if (name !== undefined && keys[0]) sources.push({ key: keys[0], name });
+          else if (name === undefined) {
+            issues.push({ severity: 'warning', code: 'potentialDefinition.unnamed', ...issueMessage('Potential definition point has no potential name'), pageId: page.id, itemId: item.id });
+          }
           break;
       }
       if (def.defaultRole === 'none' && def.function.startsWith('connection.')) {

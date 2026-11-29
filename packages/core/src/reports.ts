@@ -79,7 +79,11 @@ export function buildSheets(ctx: ReportContext): SheetList {
       issues.push({ severity: 'warning', code: 'report.unknownForm', ...issueMessage('Unknown report form "{form}"', { form: page.report.form ?? defaultFormId(page.report.kind) }), pageId: page.id });
     }
     rowsPerSheet.set(page.id, form?.table.rows ?? FALLBACK_ROWS);
-    if (page.report.kind !== 'pageIndex') rowsByPage.set(page.id, reportRows(page.report.kind, ctx));
+    if (page.report.kind !== 'pageIndex') {
+      const rows = reportRows(page.report.kind, ctx);
+      // Table sheets: a cell too long for its column goes on in the rows below (not cut off).
+      rowsByPage.set(page.id, form && TABLE_KINDS_WRAP.has(page.report.kind) ? wrapCells(form, rows) : rows);
+    }
   }
 
   let sheets = expand(pages, rowsByPage, rowsPerSheet);
@@ -98,6 +102,50 @@ export function buildSheets(ctx: ReportContext): SheetList {
  * The rows of a report split into sheets. A heading row (a terminal strip's) never ends a sheet:
  * it moves to the next sheet together with the rows it heads.
  */
+/** Reports drawn as plain tables, whose long cells wrap into continuation rows on the sheets. */
+const TABLE_KINDS_WRAP = new Set<ReportKind>(['deviceIndex', 'bom', 'terminalList', 'wireList', 'plcIoList', 'cableOverview', 'cableDiagram', 'revisions', 'mountingPlate']);
+
+/**
+ * Rows with each over-long cell broken at ", " or spaces into continuation rows that hold only the
+ * rest of the long cells (estimated text width, as the renderer measures it).
+ */
+export function wrapCells(form: FormDefinition, rows: ReportRow[]): ReportRow[] {
+  const size = form.table.textSize ?? 2.5;
+  const fits = (text: string, width: number) => text.length * size * 0.55 <= width - 2;
+  const out: ReportRow[] = [];
+  for (const row of rows) {
+    if (row.kind !== undefined) {
+      out.push(row);
+      continue;
+    }
+    const pieces = new Map<string, string[]>();
+    for (const column of form.columns) {
+      const text = row[column.key] ?? '';
+      if (fits(text, column.width)) continue;
+      const lines: string[] = [];
+      let line = '';
+      // Lists break after their commas, other text at spaces.
+      for (const token of text.split(/(?<=, )|(?<= )/)) {
+        if (line !== '' && !fits((line + token).trimEnd(), column.width)) {
+          lines.push(line.trimEnd());
+          line = '';
+        }
+        line += token;
+      }
+      if (line.trim() !== '') lines.push(line.trimEnd());
+      if (lines.length > 1) pieces.set(column.key, lines);
+    }
+    if (pieces.size === 0) {
+      out.push(row);
+      continue;
+    }
+    const count = Math.max(...[...pieces.values()].map((l) => l.length));
+    out.push({ ...row, ...Object.fromEntries([...pieces].map(([key, lines]) => [key, lines[0]!])) });
+    for (let i = 1; i < count; i++) out.push(Object.fromEntries([...pieces].map(([key, lines]) => [key, lines[i] ?? ''])));
+  }
+  return out;
+}
+
 function sheetRows(rows: ReportRow[], perSheet: number): ReportRow[][] {
   const chunks: ReportRow[][] = [];
   let start = 0;

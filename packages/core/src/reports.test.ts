@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { xlsx } from './plcExport.js';
 import { readXlsx } from './plcImport.js';
-import { reportRows, reportTable, reportToCsv, naturalCompare } from './reports.js';
+import { reportRows, reportTable, reportToCsv, naturalCompare, wrapCells } from './reports.js';
 import { column, documentWithPage, library } from './test/fixtures.js';
 
 describe('sheets', () => {
@@ -100,6 +100,16 @@ describe('report rows', () => {
     doc.apply({ type: 'removeFromProjectLibrary', kind: 'parts', ids: ['Finder:40.52'] });
     expect(doc.state.library?.parts).toBeUndefined();
     expect(reportRows('bom', doc.reportContext())).toHaveLength(1);
+  });
+
+  it('a cell too long for its column goes on in continuation rows on the sheets', () => {
+    const form = { id: 'f', name: 'f', table: { x: 0, y: 0, headerHeight: 8, rowHeight: 6, rows: 10, textSize: 2.5 }, columns: [{ key: 'quantity', title: 'Qty', width: 18 }, { key: 'devices', title: 'Devices', width: 30 }] };
+    const devices = Array.from({ length: 6 }, (_, i) => `=FB+CAB1-${i + 1}K1`).join(', ');
+    const rows = wrapCells(form as never, [{ quantity: '6', devices }, { quantity: '1', devices: '-K9' }]);
+    expect(rows[0]).toEqual({ quantity: '6', devices: '=FB+CAB1-1K1,' });
+    expect(rows.slice(1, 6).every((r) => r.quantity === undefined && /^=FB\+CAB1-\dK1,?$/.test(r.devices!))).toBe(true);
+    expect(rows.slice(0, -1).map((r) => r.devices).join(' ')).toBe(devices);
+    expect(rows.at(-1)).toEqual({ quantity: '1', devices: '-K9' });
   });
 
   it('a strip heading does not end a sheet: it moves on with its terminals', () => {

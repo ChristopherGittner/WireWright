@@ -3225,6 +3225,11 @@ function ExportDialog({ mode }: { mode: 'pdf' | 'print' | 'svg' }) {
         <input type="checkbox" checked={monochrome} onChange={(e) => setMonochrome(e.target.checked)} /> {tr('Black and white (no potential colors)')}
       </label>
       <div className="translations-tools">
+        {store.state.sheet && pages.some((p) => p.id === store.state.sheet!.pageId) && (
+          <button type="button" onClick={() => setPageIds(new Set([store.state.sheet!.pageId]))}>
+            {tr('Current page only')}
+          </button>
+        )}
         <span className="hint">{preselected.length > 1 ? tr('Preselected: the pages selected in the Pages tab.') : tr('All pages; select pages in the Pages tab (Ctrl/Shift+click) to preselect them.')}</span>
       </div>
       <PageTreeChecklist pages={pages} selected={pageIds} onChange={setPageIds} />
