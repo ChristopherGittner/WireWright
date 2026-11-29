@@ -602,7 +602,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     'connect_pins',
     {
       description:
-        'Joins two pins of a page that are not on one line, with corner symbols: one corner (L route) when one pin points horizontally and the other vertically, two corners (Z route, turning halfway) when both point the same way. Each pin must point towards the route. Pins on one line that face each other are joined by autoconnect already.',
+        'Joins two pins of a page that are not on one line, with corner symbols: one corner (L route) when one pin points horizontally and the other vertically; two corners (Z route, turning halfway) when the pins point towards each other (one down, the other up); a U route when both point the same way (e.g. a self-holding contact beside the start button: connect pin 1 with pin 1 and pin 2 with pin 2) – it turns one grid step past the farther pin, with a T-junction where a pin already has a wire. Pins on one line that face each other are joined by autoconnect already.',
       inputSchema: {
         page: pageArg,
         from: z.object({ item: z.string(), pin: z.string() }),

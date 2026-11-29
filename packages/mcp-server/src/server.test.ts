@@ -224,6 +224,30 @@ describe('Wirewright MCP server', () => {
     expect(joined.connected).toBe(true);
     const wrong = await call('connect_pins', { page: '1', from: { item: a.id, pin: pinOf(a, 'up') }, to: { item: b.id, pin: pinOf(b, 'down') } });
     expect(wrong.isError).toBe(true);
+
+    // self-holding: a contact beside the start button of a drawn path, both pins point the same way (U route)
+    const hold = await ok('draw_current_path', {
+      page: '1',
+      x: 300,
+      top: '24V',
+      bottom: '0V',
+      elements: [
+        { symbol: 'iec60617.contact.nc', tag: '-S1', functionText: 'Stop' },
+        { symbol: 'iec60617.contact.no', tag: '-S2', functionText: 'Start' },
+        { symbol: 'iec60617.relay.coil', tag: '-K5' },
+      ],
+    });
+    const start = hold.items[2];
+    const self = await ok('place_symbol', { page: '1', symbol: 'iec60617.contact.no', x: 320, y: start.y, tag: '-K5' });
+    for (const dir of ['up', 'down']) {
+      const joined = await ok('connect_pins', { page: '1', from: { item: self.id, pin: pinOf(self, dir) }, to: { item: start.id, pin: pinOf(start, dir) } });
+      expect(joined.connected).toBe(true);
+      // a T-junction on the start button's wire, a corner at the contact
+      expect(joined.corners.map((c: { symbol: string }) => c.symbol.split('.').slice(2, 3)[0]).sort()).toEqual(['corner', 'tee']);
+    }
+    // (the lamps above keep their other pins open)
+    const after = (await ok('check_project')) as { code: string; message: string; itemId?: string }[];
+    expect(after.filter((i) => /connection\.open|ambiguous/.test(i.code) && i.itemId !== a.id && i.itemId !== b.id).map((i) => i.message)).toEqual([]);
   });
 
   it('lays out a mounting plate with rails, ducts and devices', async () => {

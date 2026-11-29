@@ -95,6 +95,46 @@ function corner(pageId: string, x: number, y: number, a: Direction, b: Direction
   return { type: 'placeSymbol', pageId, symbol: `wirewright.${fluid ? 'pipe' : 'connection'}.corner.${pair[0]}-${pair[1]}`, x, y };
 }
 
+type Pin = { key: string; x: number; y: number; direction: Direction };
+
+const TEES: readonly Direction[][] = [
+  ['up', 'right', 'down'],
+  ['right', 'down', 'left'],
+  ['down', 'left', 'up'],
+  ['left', 'up', 'right'],
+];
+
+function uRoute(connectivity: Connectivity, pageId: string, pa: Pin, pb: Pin, fluid: boolean): Command[] {
+  const d = pa.direction;
+  const [dx, dy] = STEP[d];
+  const vertical = dx === 0;
+  // How far out along d: one grid step past the pin that reaches farther.
+  const out = (p: Pin) => (vertical ? p.y * dy : p.x * dx);
+  const level = Math.max(out(pa), out(pb)) + GRID;
+  const turn = (p: Pin) => (vertical ? { x: p.x, y: level * dy } : { x: level * dx, y: p.y });
+  const across = (from: Pin, to: Pin): Direction => (vertical ? (to.x > from.x ? 'right' : 'left') : to.y > from.y ? 'down' : 'up');
+  const commands: Command[] = [];
+  for (const [p, q] of [
+    [pa, pb],
+    [pb, pa],
+  ] as const) {
+    const at = turn(p);
+    // The wire that leaves this pin in its direction, if any: the turn must sit on it, before its end.
+    const wire = connectivity.segments.find((s) => s.pageId === pageId && (s.a === p.key || s.b === p.key));
+    const end = wire ? (wire.a === p.key ? { x: wire.x2, y: wire.y2 } : { x: wire.x1, y: wire.y1 }) : undefined;
+    if (end && Math.abs((vertical ? end.y : end.x) - (vertical ? p.y : p.x)) <= Math.abs((vertical ? at.y : at.x) - (vertical ? p.y : p.x))) {
+      throw new Error(`The wire at pin ${p.key.split(':')[1]} ends before the route could turn (${end.x}, ${end.y}); route it differently (e.g. place a T-junction with place_symbol)`);
+    }
+    const sides: Direction[] = [OPPOSITE[d], across(p, q)];
+    if (end) {
+      sides.push(d);
+      const tee = TEES.find((t) => sides.every((x) => t.includes(x)))!;
+      commands.push({ type: 'placeSymbol', pageId, symbol: `wirewright.${fluid ? 'pipe' : 'connection'}.tee.${tee.join('-')}`, x: at.x, y: at.y });
+    } else commands.push(corner(pageId, at.x, at.y, sides[0]!, sides[1]!, fluid));
+  }
+  return commands;
+}
+
 /** Whether going from `from` in `direction` reaches `to`'s coordinate along that axis. */
 function ahead(from: { x: number; y: number }, direction: Direction, to: { x: number; y: number }): boolean {
   const [dx, dy] = STEP[direction];
@@ -103,8 +143,9 @@ function ahead(from: { x: number; y: number }, direction: Direction, to: { x: nu
 
 /**
  * Corner symbols that join two pins of a page orthogonally: none when they already face each
- * other on one line, one corner for an L route, two for a Z route (turning halfway, on the grid).
- * Each pin must point towards the route.
+ * other on one line, one corner for an L route, two for a Z route (turning halfway, on the grid),
+ * two for a U route when both pins point the same way (a T-junction where a pin is wired already,
+ * e.g. a self-holding contact beside the start button).
  */
 export function connectPinsCommands(connectivity: Connectivity, pageId: string, a: { itemId: string; pin: string }, b: { itemId: string; pin: string }): Command[] {
   const pa = connectivity.points.get(`${a.itemId}:${a.pin}`);
@@ -126,6 +167,10 @@ export function connectPinsCommands(connectivity: Connectivity, pageId: string, 
     if (!ahead(pa, pa.direction, at) || !ahead(pb, pb.direction, at)) throw new Error('A pin points away from the corner; route it differently (e.g. with place_symbol)');
     return [corner(pageId, at.x, at.y, OPPOSITE[pa.direction], OPPOSITE[pb.direction], fluid)];
   }
+  // U route: both pins point the same way (a self-holding contact beside the start button):
+  // out one grid step past the farther pin, across, back. Where a pin's line already goes on
+  // (it is wired), the turn is a T-junction on that wire instead of a corner.
+  if (pa.direction === pb.direction) return uRoute(connectivity, pageId, pa, pb, fluid);
   // Z route: turn halfway between the pins.
   if (vertical(pa.direction)) {
     const mid = Math.round((pa.y + pb.y) / 2 / GRID) * GRID;

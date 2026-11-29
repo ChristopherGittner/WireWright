@@ -154,6 +154,8 @@ export const de: Record<string, string> = {
   "{count} contacts (keep)": "{count} Kontakte (beibehalten)",
   "Potential definition point has no potential name": "Potenzialdefinitionspunkt hat keinen Potenzialnamen",
   "Current page only": "Nur aktuelle Seite",
+  "Project files on disk changed and cannot be read; the project stays as shown. Save to write all of it again.": "Projektdateien wurden außerhalb geändert und sind nicht lesbar; das Projekt bleibt wie angezeigt. Speichern schreibt es wieder vollständig.",
+  "not found": "nicht gefunden",
   "Free texts": "Freie Texte",
   "Arrow keys / Shift+arrow": "Pfeiltasten / Umschalt+Pfeil",
   "Move the selection one grid step / five grid steps": "Auswahl um einen / fünf Rasterschritte verschieben",

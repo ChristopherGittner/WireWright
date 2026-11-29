@@ -229,6 +229,8 @@ export class EditorStore {
   #clipboard: { items: Item[]; cut?: boolean } | null = null;
   #unwatch: (() => void) | undefined;
   #messageTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The project files on disk are incomplete or broken: the next save writes everything. */
+  #fullSave = false;
 
   constructor(readonly host: ProjectHost) {}
 
@@ -464,6 +466,7 @@ export class EditorStore {
     try {
       await this.loadSharedLibrary();
       const doc = new ProjectDocument(await loadProject(project.storage), baseLibrary);
+      this.#fullSave = false;
       this.#unwatch?.();
       this.#unwatch = project.watch?.(() => this.#onExternalChange());
       const first = doc.state.project.pages.find((id) => doc.state.pages[id]?.type === 'schematic') ?? doc.state.project.pages[0];
@@ -550,8 +553,9 @@ export class EditorStore {
       try {
         // Folder deleted or moved away meanwhile: only the changed files would leave a project
         // without project.json there. Write all of it.
-        const complete = await projectExists(project.storage).catch(() => false);
+        const complete = !this.#fullSave && (await projectExists(project.storage).catch(() => false));
         await saveProject(project.storage, doc.state, complete ? changes : undefined);
+        this.#fullSave = false;
       } catch (error) {
         doc.restoreChanges(changes); // written again by the next save
         throw error;
@@ -566,9 +570,17 @@ export class EditorStore {
 
   /** Reloads from disk, keeping the current page if it still exists. */
   async reload(): Promise<void> {
-    const { project, sheet } = this.#state;
+    const { project, sheet, doc } = this.#state;
     if (!project) return;
     await this.open(project);
+    if (this.#state.doc === doc && doc) {
+      // The files on disk could not be read (a page file deleted or broken from outside): the
+      // project in memory stays and the next save writes all of it, so the folder is complete again.
+      this.#fullSave = true;
+      this.set({ dirty: true });
+      this.notify(tr('Project files on disk changed and cannot be read; the project stays as shown. Save to write all of it again.'), true);
+      return;
+    }
     if (sheet && this.#state.doc?.state.pages[sheet.pageId]) this.set({ sheet });
   }
 
@@ -721,7 +733,9 @@ export class EditorStore {
 
   notify(text: string, error = false): void {
     clearTimeout(this.#messageTimer);
-    this.set({ message: { text: tr(text), error } });
+    // Errors from the desktop app's main process come wrapped: "Error invoking remote method 'x': Error: …".
+    const plain = text.replace(/Error invoking remote method '[^']*': (?:\w*Error: )?/, '');
+    this.set({ message: { text: tr(plain), error } });
     this.#messageTimer = setTimeout(() => this.set({ message: null }), error ? 6000 : 2500);
   }
 

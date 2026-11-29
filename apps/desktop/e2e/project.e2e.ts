@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.js';
 
@@ -47,4 +47,15 @@ test('imports a BMEcat catalog and assigns an unknown ECLASS feature', async ({ 
   await win.locator('.modal button', { hasText: 'Import 1 part(s)' }).click();
   await expect.poll(() => win.evaluate(() => window.wirewrightStore.state.doc.library.part('ACME:PSU-24-5A'))).toMatchObject({ width: 65, height: 120, classification: [{ system: 'ECLASS-13.0', id: '27040701' }] });
   expect(await win.evaluate(() => window.wirewrightStore.state.machine.catalogFeatures)).toEqual({ '0173-1#02-XYZ#001': 'height' });
+});
+
+test('a page file deleted outside while the project is open is written again by the next save', async ({ win, dirs }) => {
+  const file = join(dirs.project, 'pages', 'p_control.json');
+  rmSync(file);
+  // The reload fails: the project stays in the editor, marked unsaved.
+  await expect.poll(() => win.evaluate(() => window.wirewrightStore.state.dirty)).toBe(true);
+  expect(await win.evaluate(() => Boolean(window.wirewrightStore.state.doc?.state.pages.p_control))).toBe(true);
+  await win.keyboard.press('Control+s');
+  await expect.poll(() => existsSync(file)).toBe(true);
+  await expect.poll(() => win.evaluate(() => window.wirewrightStore.state.dirty)).toBe(false);
 });

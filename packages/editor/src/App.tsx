@@ -185,7 +185,7 @@ function Welcome() {
                 <button className="recent-open" onClick={() => void open(r.path)} disabled={r.missing} title={r.missing ? tr('Folder not found') : tr('Open {path}', { path: r.path })}>
                   <span className="name">{r.name ?? r.folder}</span>
                   <span className="path">{r.path}</span>
-                  <span className="date">{r.missing ? 'not found' : new Date(r.openedAt).toLocaleDateString()}</span>
+                  <span className="date">{r.missing ? tr('not found') : new Date(r.openedAt).toLocaleDateString()}</span>
                 </button>
                 <button className="recent-forget" onClick={() => void forget(r.path)} title={tr('Remove from the list (the folder stays)')} aria-label={tr('Remove from the list')}>
                   ×
