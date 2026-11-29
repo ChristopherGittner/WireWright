@@ -7,6 +7,7 @@ import {
 import {
   frameDefinitionSchema,
   localize,
+  regridFrame,
   symbolDefinitionSchema,
   type ConnectionPoint,
   type FrameDefinition,
@@ -876,22 +877,22 @@ function FrameProperties({ frame, onChange, languages }: { frame: FrameDefinitio
       <fieldset>
         <legend>{tr('Drawing area')}</legend>
         <div className="tag-fields">
-          <Num label="x" value={area.x} step={1} onChange={(x) => onChange({ ...frame, drawingArea: { ...area, x } })} />
-          <Num label="y" value={area.y} step={1} onChange={(y) => onChange({ ...frame, drawingArea: { ...area, y } })} />
-          <Num label={tr('Width (mm)')} value={area.width} step={1} onChange={(width) => width > 0 && onChange({ ...frame, drawingArea: { ...area, width } })} />
-          <Num label={tr('Height (mm)')} value={area.height} step={1} onChange={(height) => height > 0 && onChange({ ...frame, drawingArea: { ...area, height } })} />
+          <Num label="x" value={area.x} step={1} onChange={(x) => onChange(regridFrame(frame, { drawingArea: { ...area, x } }))} />
+          <Num label="y" value={area.y} step={1} onChange={(y) => onChange(regridFrame(frame, { drawingArea: { ...area, y } }))} />
+          <Num label={tr('Width (mm)')} value={area.width} step={1} onChange={(width) => width > 0 && onChange(regridFrame(frame, { drawingArea: { ...area, width } }))} />
+          <Num label={tr('Height (mm)')} value={area.height} step={1} onChange={(height) => height > 0 && onChange(regridFrame(frame, { drawingArea: { ...area, height } }))} />
         </div>
       </fieldset>
       <fieldset>
         <legend>{tr('Columns and rows')}</legend>
         <div className="tag-fields">
-          <Num label={tr('Columns')} value={frame.columns.count} step={1} onChange={(count) => count >= 1 && onChange({ ...frame, columns: { ...frame.columns, count: Math.round(count), width: area.width / Math.round(count), x: area.x } })} />
+          <Num label={tr('Columns')} value={frame.columns.count} step={1} onChange={(count) => count >= 1 && onChange(regridFrame(frame, { count }))} />
           <Field label={tr('Row labels')}>
             <input
               defaultValue={frame.rows.labels.join(',')}
               onBlur={(e) => {
                 const labels = e.target.value.split(',').map((l) => l.trim()).filter(Boolean);
-                if (labels.length > 0) onChange({ ...frame, rows: { labels, y: area.y, height: area.height / labels.length } });
+                if (labels.length > 0) onChange(regridFrame(frame, { labels }));
               }}
             />
           </Field>

@@ -21,6 +21,54 @@ export function rowAt(frame: FrameDefinition | undefined, y: number): string {
   return labels[clamp(Math.floor((y - start) / height), 0, labels.length - 1)] ?? '';
 }
 
+/**
+ * A frame with its column and row grid set anew (drawing area, column count, row labels), the
+ * grid dividing the drawing area evenly. The divider ticks in the border strips (lines at the
+ * old column / row boundaries, outside the drawing area) are drawn anew at the new boundaries,
+ * with the same length; a frame without such ticks gets none.
+ */
+export function regridFrame(frame: FrameDefinition, change: { drawingArea?: FrameDefinition['drawingArea']; count?: number; labels?: string[] }): FrameDefinition {
+  const old = frame.drawingArea;
+  const area = change.drawingArea ?? old;
+  const count = Math.max(1, Math.round(change.count ?? frame.columns.count));
+  const labels = change.labels && change.labels.length > 0 ? change.labels : frame.rows.labels;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const boundaries = (start: number, step: number, n: number) => Array.from({ length: n - 1 }, (_, i) => start + step * (i + 1));
+  const oldColumns = boundaries(frame.columns.x, frame.columns.width, frame.columns.count);
+  const oldRows = boundaries(frame.rows.y, frame.rows.height, frame.rows.labels.length);
+  type Line = Extract<FrameDefinition['graphics'][number], { type: 'line' }>;
+  let columnTick: Line | undefined;
+  let rowTick: Line | undefined;
+  const graphics = frame.graphics.filter((g) => {
+    if (g.type !== 'line') return true;
+    const outsideY = Math.max(g.y1, g.y2) <= old.y || Math.min(g.y1, g.y2) >= old.y + old.height;
+    const outsideX = Math.max(g.x1, g.x2) <= old.x || Math.min(g.x1, g.x2) >= old.x + old.width;
+    if (near(g.x1, g.x2) && outsideY && oldColumns.some((x) => near(x, g.x1))) {
+      columnTick ??= g;
+      return false;
+    }
+    if (near(g.y1, g.y2) && outsideX && oldRows.some((y) => near(y, g.y1))) {
+      rowTick ??= g;
+      return false;
+    }
+    return true;
+  });
+  // Ticks above and below the area keep their strip; move with the area's edge when it moves.
+  for (const x of boundaries(area.x, area.width / count, count)) {
+    if (columnTick) graphics.push({ ...columnTick, x1: x, x2: x });
+  }
+  for (const y of boundaries(area.y, area.height / labels.length, labels.length)) {
+    if (rowTick) graphics.push({ ...rowTick, y1: y, y2: y });
+  }
+  return {
+    ...frame,
+    drawingArea: area,
+    columns: { ...frame.columns, count, x: area.x, width: area.width / count },
+    rows: { ...frame.rows, labels, y: area.y, height: area.height / labels.length },
+    graphics,
+  };
+}
+
 export interface NameVariables {
   letter: string;
   page: string;
