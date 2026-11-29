@@ -66,7 +66,7 @@ and the project is saved as usual (the changes count as unsaved until then).
 | `get_project` | Name, settings, potentials, pages, frame geometry (columns, drawing area), device and issue counts |
 | `list_pages` | All pages in order |
 | `get_page` | All items of a page with position (`/5.3`), effective tag, properties and connection points in absolute page coordinates |
-| `search_symbols` | Library symbols by ID, name (any language), function or letter code |
+| `search_symbols` | Library symbols: every word must match the ID, a name (any language) or the function; one- and two-letter words match the letter code or a whole word; at most `limit` (40) results |
 | `list_templates` | Device templates (e.g. `relay.2co`) |
 | `list_devices` | Devices with their functions and where they are placed |
 | `acknowledge_issues` | Marks problems (by `key` from check_project) as intended, with a reason; `undo` takes it back |
@@ -75,18 +75,18 @@ and the project is saved as usual (the changes count as unsaved until then).
 | `get_report` | Rows of a report page (table of contents, device directory, BOM, terminal list) |
 | `create_page` | New schematic page with name, description and structure (`=` / `+`) |
 | `create_report_page` | New report page that is always up to date |
-| `set_page` | Page name, description, structure, properties (revision, date) |
-| `place_symbol` | Places a symbol; main functions are named automatically (`-5K3`); contacts take the given tag, or that of the nearest device to their left at the same height; `pins` sets connection designations; `main: false` makes a further drawing of a device an auxiliary function (second emergency stop channel …); `props` sets further properties (e.g. terminal designation and bridge); device boxes take `borderPins` (named pins on the outline) and `links` |
+| `set_page` | Page name, description, structure, properties (revision, date); returns new problems a structure change causes (contacts left with another device) |
+| `place_symbol` | Places a symbol; main functions are named automatically (`-5K3`); contacts take the given tag, or that of the nearest device to their left at the same height; `pins` sets connection designations; `main: false` makes a further drawing of a device an auxiliary function (second emergency stop channel …); `props` sets further properties (e.g. terminal designation and bridge); device boxes take `borderPins` (named pins on the outline) and `links`; the result lists `problems` (outside the drawing area, on top of the same symbol, errors and warnings of the item or its device) |
 | `draw_current_path` | Lays out a vertical current path in a column: potential at the top, symbols top to bottom on one line, potential at the bottom; autoconnect wires it |
-| `connect_pins` | Joins two pins that are not on one line with corner symbols (L or Z route) |
+| `connect_pins` | Joins two pins that are not on one line with corner symbols: L, Z, or U route for pins pointing the same way (self-holding contact beside the start button), with a T-junction where a pin is wired already |
 | `create_revision` | Releases a revision: marks changed pages in the title block, keeps a snapshot for comparing |
 | `get_changes` | New, changed and deleted pages and items since a revision |
-| `move_items` | Moves items; boxes move with their contents |
+| `move_items` | Moves items; boxes move with their contents; each moved item reports `problems` (outside the drawing area, pins pulled off their wires) |
 | `delete_items` | Deletes items |
 | `group_items` | Groups items (selected and moved as one in the editor); whole groups among them become inner groups |
 | `ungroup_items` | Dissolves the outermost group of the given items (one level) |
 | `set_tag` | Changes a tag: on a main function the device is renamed, on a contact the contact moves to another device |
-| `set_properties` | Function text, properties, connection designations, potentials fed by source pins (`pinPotentials`, e.g. a power supply's +/−), device box size, border pins and links |
+| `set_properties` | Function text (in `language`, default the display language; "" removes it), properties, connection designations, potentials fed by source pins (`pinPotentials`, e.g. a power supply's +/−), device box size, border pins and links |
 | `rename_device` | Renames a device by its full tag |
 | `renumber_devices` | Renames devices by page and column; returns the changes (before → after); `dryRun` only lists them, `exclude` keeps names |
 | `apply_commands` | Any core commands as one atomic step |

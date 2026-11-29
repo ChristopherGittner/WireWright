@@ -104,6 +104,9 @@ Conventions:
 - Cabinet layout: create_layout_page makes a mounting plate or (surface "door") the door front (real mm, drawn at 1:scale); place_layout_items puts DIN rails, wire ducts and devices on it (x/y = top-left corner on the plate in real mm). Device footprints come from the part's width/height in the parts database (set_part), else 45 × 90 mm. check_project reports devices with parts that are not on a plate of their location.
 - Pneumatics/hydraulics (ISO 1219, search_symbols "valve", "cylinder") sit on the same pages; their ports connect only to pipe ports (pipe corners wirewright.pipe.corner.*, pipe tees, wirewright.pipe.source with a medium name such as "P"), never to wires. A solenoid valve takes the tag of its valve coil.
 - For whole current paths use draw_current_path (potential, symbols top to bottom, potential); join pins that are not on one line with connect_pins.
+- Texts (function texts, descriptions) are written in the project's display language (get_project → settings.displayLanguage, often "de") unless a tool takes a language; the other project languages are translations (set_properties with language).
+- Automatic names follow page and column (-2S2, -2S2.1). Give explicit tags (tag "-S1") when the names matter, and place a device's main function (coil) before its contacts or give the contacts the coil's tag.
+- A potential point at the bottom of a path (0V, N) is rotated 180° so its pin faces up; draw_current_path does this itself.
 - Use search_symbols to find symbol IDs, apply_commands for several changes as one step, and check_project to find mistakes.`;
 
 export function createWirewrightServer(options: WirewrightServerOptions): McpServer {
@@ -211,24 +214,29 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     'search_symbols',
     {
       description:
-        'Finds library symbols by ID, name (any language), function or letter code. Returns connection points relative to the insertion point. Without a query, lists all symbols.',
+        'Finds library symbols. Every word of the query must match the ID, a name (any language, e.g. "Schütz", "contactor") or the function; a word of one or two letters matches the letter code ("K", "Q") or a whole word only. Returns connection points relative to the insertion point. At most `limit` symbols (default 40); without a query use category to browse.',
       inputSchema: {
         query: z.string().optional(),
         category: z.string().optional().describe('e.g. relays, contacts, protection, consumers, connections, boxes'),
+        limit: z.int().min(1).max(500).optional().describe('Default 40'),
       },
     },
-    ({ query, category }) =>
+    ({ query, category, limit = 40 }) =>
       respond(() => {
-        const needle = query?.toLowerCase();
-        return library
+        const words = (query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+        const found = library
           .symbols()
           .filter((s) => !category || s.category === category)
           .filter((s) => {
-            if (!needle) return true;
-            const names = typeof s.name === 'string' ? [s.name] : Object.values(s.name);
-            return [s.id, s.function, s.letterCode ?? '', ...names].some((v) => v.toLowerCase().includes(needle));
-          })
-          .map((s) => symbolView(s, 'en'));
+            const names = (typeof s.name === 'string' ? [s.name] : Object.values(s.name)).map((n) => n.toLowerCase());
+            const text = [s.id.toLowerCase(), s.function.toLowerCase(), ...names];
+            // Words of one or two letters ("K", "3p") match the letter code or a whole word, not inside words.
+            const whole = new Set(text.flatMap((v) => v.split(/[^\p{L}\p{N}]+/u)));
+            return words.every((w) => (w.length <= 2 ? (s.letterCode ?? '').toLowerCase() === w || whole.has(w) : text.some((v) => v.includes(w))));
+          });
+        const symbols = found.slice(0, limit).map((s) => symbolView(s, 'en'));
+        if (found.length <= limit) return symbols;
+        return { count: found.length, note: `The first ${limit}; narrow down with more words or a category, or raise limit.`, symbols };
       }),
   );
 
@@ -452,6 +460,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     (args) =>
       respond(() =>
         session.run((doc) => {
+          const before = new Set(doc.check().map(issueKey));
           const page = resolvePage(doc.state, args.page);
           if (args.name !== undefined && args.name.trim() === '') throw new ToolError('A page needs a name; leave name out to keep it');
           const language = doc.state.project.settings.displayLanguage;
@@ -467,7 +476,10 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
             ...(structure.function !== undefined || structure.location !== undefined ? { structure } : {}),
             ...(args.properties ? { properties: Object.fromEntries(Object.entries(args.properties).map(([k, v]) => [k, v === '' ? null : v])) } : {}),
           });
-          return pageRef(doc.state.pages[page.id]!);
+          // A new structure renames the page's devices: say what that broke (contacts left with another device …).
+          const after = doc.check().filter((issue) => issue.severity !== 'info' && !before.has(issueKey(issue)));
+          const ref = pageRef(doc.state.pages[page.id]!);
+          return after.length > 0 ? { ...ref, newIssues: after.map((issue) => issue.message) } : ref;
         }),
       ),
   );
@@ -706,15 +718,24 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
   server.registerTool(
     'move_items',
     {
-      description: 'Moves items by dx/dy mm. Moving a box moves its contents. Moving a main function into or out of a structure box renames its device.',
-      inputSchema: { page: pageArg, items: z.array(z.string()).min(1).describe('Item IDs'), dx: z.int(), dy: z.int() },
+      description:
+        'Moves items by dx/dy mm (keep to the 4 mm grid, multiples of 4, or pins stop meeting their neighbours). Moving a box moves its contents. Moving a main function into or out of a structure box renames its device. Each moved item comes back with `problems` when something is wrong where it is now.',
+      inputSchema: { page: pageArg, items: z.array(z.string()).min(1).describe('Item IDs'), dx: z.int().describe('mm, a multiple of 4'), dy: z.int().describe('mm, a multiple of 4') },
     },
     ({ page, items, dx, dy }) =>
       respond(() =>
         session.run((doc) => {
           const pageId = resolveSchematicPage(doc.state, page).id;
+          const openBefore = new Set(doc.check().filter((i) => i.code === 'connection.open').map((i) => i.message + i.itemId));
           doc.apply({ type: 'moveItems', pageId, itemIds: items, dx, dy });
-          return items.map((id) => placedItem(doc, pageId, id));
+          // Pins the move pulled off their wires count, pins open before do not.
+          const issues = doc.check().map((i) => (i.code === 'connection.open' && !openBefore.has(i.message + i.itemId) ? { ...i, code: 'connection.openedByMove' } : i));
+          // Each moved item with what is wrong where it is now (outside the area, a pin left open by the move …).
+          return items.map((id) => {
+            const placed = placedItem(doc, pageId, id);
+            const problems = placementProblems(doc, pageId, id, issues);
+            return problems.length > 0 ? { ...placed, problems } : placed;
+          });
         }),
       ),
   );
@@ -788,7 +809,8 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
       inputSchema: {
         page: pageArg,
         item: z.string(),
-        functionText: z.string().optional().describe('Function text in the display language'),
+        functionText: z.string().optional().describe('Function text in `language` (default: the display language, see get_project settings); "" removes it in that language'),
+        language: z.string().optional().describe('Language of functionText, one of the project languages; default the display language'),
         props: z.record(z.string(), z.unknown()).optional(),
         pins: z.record(z.string(), z.string().nullable()).optional().describe('Connection designations by pin ID, e.g. {"1": "23", "2": "24"}'),
         pinPotentials: z
@@ -809,8 +831,14 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
           const props: Record<string, unknown> = { ...args.props };
           if (args.functionText !== undefined) {
             const current = page.items.find((i) => i.id === args.item)?.props?.functionText;
-            const language = doc.state.project.settings.displayLanguage;
-            props.functionText = typeof current === 'object' ? { ...current, [language]: args.functionText } : { [language]: args.functionText };
+            const { displayLanguage, languages } = doc.state.project.settings;
+            const language = args.language ?? displayLanguage;
+            if (!languages.includes(language)) throw new ToolError(`"${language}" is not a project language (${languages.join(', ')})`);
+            const texts: Record<string, string> = typeof current === 'object' ? { ...current } : typeof current === 'string' && current !== '' ? { [displayLanguage]: current } : {};
+            if (args.functionText === '') delete texts[language];
+            else texts[language] = args.functionText;
+            // No language left: the text goes (null removes the key).
+            props.functionText = Object.keys(texts).length > 0 ? texts : null;
           }
           doc.apply({
             type: 'setItemProperties',
@@ -869,7 +897,7 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
     'apply_commands',
     {
       description:
-        'Applies several core commands as one atomic step: if one fails, nothing changes. Commands use page and item IDs; create commands accept an "id" so later commands can refer to it (IDs look like "p_abc123", "i_abc123"). Command types: ' +
+        'Applies several core commands as one atomic step: if one fails, nothing changes. Commands use page and item IDs; create commands accept an "id" so later commands can refer to it (IDs look like "p_abc123", "i_abc123"). The set… commands for project lists (setPotentials, setMedia, setPlcs, setStructures) replace the whole list: read it with get_project first and send it complete. Command types: ' +
         commandSchema.options.map((o) => o.shape.type.value).join(', '),
       inputSchema: { commands: z.array(commandSchema).min(1) },
     },
@@ -996,7 +1024,11 @@ export function createWirewrightServer(options: WirewrightServerOptions): McpSer
             .filter((d) => words.every((w) => [d.id, d.manufacturer ?? '', d.partNumber ?? '', d.category ?? '', ...(typeof d.name === 'string' ? [d.name] : Object.values(d.name))].some((v) => v.toLowerCase().includes(w))));
           // Many matches: a compact list to narrow down; few: with functions and channels.
           if (found.length > 20) {
-            return { count: found.length, note: 'Narrow down with query (e.g. "750-430", "EL1008", "ET 200SP DI", "CPU 1515") to see functions and channels.', devices: found.map((d) => ({ id: d.id, name: d.name, category: d.category })) };
+            return {
+              count: found.length,
+              note: `Narrow down with query (e.g. "750-430", "EL1008", "ET 200SP DI", "CPU 1515") to see functions and channels${found.length > 200 ? '; the first 200 are listed' : ''}.`,
+              devices: found.slice(0, 200).map((d) => ({ id: d.id, name: d.name, category: d.category })),
+            };
           }
           return found.map((d) => ({
               id: d.id,
@@ -1605,25 +1637,34 @@ async function respond(fn: () => unknown): Promise<CallToolResult> {
  * later check_project: a point outside the sheet, errors of the item or its device (e.g. a
  * second main function for the same tag).
  */
-function placementProblems(doc: ProjectDocument, pageId: string, itemId: string): string[] {
+function placementProblems(doc: ProjectDocument, pageId: string, itemId: string, issues = doc.check()): string[] {
   const page = doc.state.pages[pageId] as SchematicPage;
   const item = page.items.find((i) => i.id === itemId)!;
   const problems: string[] = [];
   const frame = doc.library.frame(page.frame ?? doc.state.project.settings.defaultFrame);
-  if (frame && (item.x < 0 || item.y < 0 || item.x > frame.size.width || item.y > frame.size.height)) {
-    problems.push(`(${item.x}, ${item.y}) is outside the sheet (0…${frame.size.width} × 0…${frame.size.height} mm); move it into the drawing area`);
+  const area = frame?.drawingArea;
+  if (area && (item.x < area.x || item.y < area.y || item.x > area.x + area.width || item.y > area.y + area.height)) {
+    problems.push(`(${item.x}, ${item.y}) is outside the drawing area (x ${area.x}…${area.x + area.width}, y ${area.y}…${area.y + area.height} mm; the title block and margins are not part of it)`);
   }
+  const twin = page.items.find((i) => i.id !== itemId && i.symbol === item.symbol && i.x === item.x && i.y === item.y);
+  if (twin) problems.push(`Another ${item.symbol} (${twin.id}) is at the same position`);
   const device = doc.devices().byItem.get(itemId);
-  for (const issue of doc.check()) {
-    if (issue.severity === 'error' && (issue.itemId === itemId || (device !== undefined && issue.device === device))) problems.push(issue.message);
+  // Errors and warnings of this item or its device; open connections are normal before wiring.
+  for (const issue of issues) {
+    if ((issue.severity === 'info' && issue.code !== 'connection.openedByMove') || issue.code === 'connection.open') continue;
+    if (issue.itemId === itemId || (device !== undefined && issue.device === device)) problems.push(issue.message);
   }
-  return problems;
+  return [...new Set(problems)];
 }
 
 /** How to fix the call, for errors an AI client runs into (wrong kind of ID, short device tags). */
 function hint(message: string): string {
   if (/IDs look like/.test(message)) return '\nItem IDs (i_…) are listed by get_page, page IDs (p_…) by list_pages.';
   if (/^Device .* not found/.test(message)) return '\nUse the full tag with structure, e.g. =FB+CAB1-K9; list_devices lists them.';
+  if (/^Unknown device "/.test(message)) return '\nlist_device_definitions (with a query such as "750-430") lists the device definitions.';
+  if (/^Unknown symbol "/.test(message)) return '\nsearch_symbols finds symbol IDs.';
+  if (/^Terminal strip .* not found|^PLC card .* not found/.test(message)) return '\nUse the full tag with structure; list_devices lists them.';
+  if (/Invalid input.*rotation|rotation/.test(message) && /Invalid/.test(message)) return '\nrotation is 0, 90, 180 or 270.';
   return '';
 }
 

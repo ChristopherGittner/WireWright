@@ -39,6 +39,7 @@ export function pageRef(page: Page): Record<string, unknown> {
     type: page.type,
     ...(page.type === 'report' ? { report: page.report.kind } : {}),
     ...(page.description !== undefined ? { description: page.description } : {}),
+    ...(page.properties && Object.keys(page.properties).length > 0 ? { properties: page.properties } : {}),
   };
 }
 

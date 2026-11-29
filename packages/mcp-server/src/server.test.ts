@@ -61,6 +61,17 @@ describe('Wirewright MCP server', () => {
     expect((await call('set_properties', { page: 'A', item: coil.id, pinPotentials: { Z: '24V' } })).data).toMatch(/has no pin Z \(pins: /);
     expect((await call('create_revision', { name: 'A', date: 'yesterday' })).data).toMatch(/YYYY-MM-DD/);
     expect((await call('create_page', { name: '  ' })).data).toMatch(/needs a name/);
+    // Texts in another language; "" removes one language
+    await ok('set_properties', { page: 'A', item: coil.id, functionText: 'Motor ein' });
+    await ok('set_properties', { page: 'A', item: coil.id, functionText: 'Motor on', language: 'en' });
+    expect((await ok('get_page', { page: 'A' })).items.find((i: { id: string }) => i.id === coil.id).props.functionText).toEqual({ de: 'Motor ein', en: 'Motor on' });
+    await ok('set_properties', { page: 'A', item: coil.id, functionText: '', language: 'de' });
+    expect((await ok('get_page', { page: 'A' })).items.find((i: { id: string }) => i.id === coil.id).props.functionText).toEqual({ en: 'Motor on' });
+    // search: all words, letter codes only whole
+    expect((await ok('search_symbols', { query: 'relay coil' })).map((x: { id: string }) => x.id)).toContain('iec60617.relay.coil');
+    expect(JSON.stringify(await ok('search_symbols', { query: 'K' }))).not.toContain('"count"');
+    // page properties are shown
+    expect((await ok('set_page', { page: 'A', properties: { revision: 'B' } })).properties).toEqual({ revision: 'B' });
   });
 
   it('place_symbol reports problems it causes: outside the sheet, a second main function', async () => {
@@ -71,7 +82,14 @@ describe('Wirewright MCP server', () => {
     const second = await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: 144, y: 120, tag: '-K9' });
     expect(second.problems.join(' ')).toMatch(/main function/);
     const far = await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: -10, y: 5000 });
-    expect(far.problems[0]).toMatch(/outside the sheet/);
+    expect(far.problems[0]).toMatch(/outside the drawing area/);
+    // the title block is outside the drawing area too
+    expect((await ok('place_symbol', { page: '5', symbol: 'iec60617.lamp', x: 380, y: 280 })).problems[0]).toMatch(/outside the drawing area/);
+    expect((await ok('place_symbol', { page: '5', symbol: 'iec60617.relay.coil', x: 104, y: 120, tag: '-K8' })).problems.join(' ')).toMatch(/at the same position/);
+    // a move that pulls a pin off its wire says so
+    const path = await ok('draw_current_path', { page: '5', x: 200, top: '24V', bottom: '0V', elements: [{ symbol: 'iec60617.lamp', tag: '-P1' }] });
+    const [moved] = await ok('move_items', { page: '5', items: [path.items[1].id], dx: 3, dy: 0 });
+    expect(moved.problems.join(' ')).toMatch(/Open connection point/);
   });
 
   it('asks for create_project when the folder is empty', async () => {

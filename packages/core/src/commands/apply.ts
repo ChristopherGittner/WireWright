@@ -1302,8 +1302,17 @@ function generatePlcOverview(draft: DraftState, cmd: CommandOf<'generatePlcOverv
     y += height + PLC_OVERVIEW.gap;
   }
 
-  const firstTag = missing[0]!.item.tag ?? {};
-  const structure = cmd.structure ?? (firstTag.function || firstTag.location ? { ...(firstTag.function ? { function: firstTag.function } : {}), ...(firstTag.location ? { location: firstTag.location } : {}) } : {});
+  // The page gets the structure most cards of the PLC have (drawn or not), so it sits with them.
+  const counts = new Map<string, { structure: Structure; count: number }>();
+  for (const card of cards) {
+    const tag = effectiveTag(card.page, card.item, ctx.library);
+    if (!tag.function && !tag.location) continue;
+    const found: Structure = { ...(tag.function ? { function: tag.function } : {}), ...(tag.location ? { location: tag.location } : {}) };
+    const key = `${found.function ?? ''}\u0000${found.location ?? ''}`;
+    counts.set(key, { structure: found, count: (counts.get(key)?.count ?? 0) + 1 });
+  }
+  const common = [...counts.values()].sort((a, b) => b.count - a.count)[0]?.structure;
+  const structure: Structure = cmd.structure ?? common ?? {};
   const sameStructure = (p: Page) => (p.structure?.function ?? '') === (structure.function ?? '') && (p.structure?.location ?? '') === (structure.location ?? '');
   let number = Math.max(0, ...Object.values(state.pages).filter(sameStructure).map((p) => Number.parseInt(p.name, 10)).filter((n) => !Number.isNaN(n)));
   for (const placements of pages) {
