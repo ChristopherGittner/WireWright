@@ -781,8 +781,12 @@ self-holding contact, a motor feeder, a device box with its contents.
 - Placing (`placeItems`): a device whose main function is in the macro gets
   a new name by page and column; the macro's contacts of that device follow
   it. Contacts of devices outside the macro (e.g. an auxiliary contact of a
-  contactor drawn elsewhere) keep their tag. Wire numbers and PLC start
-  addresses are not taken over. Copy and paste works the same way.
+  contactor drawn elsewhere) keep their tag as stored in the macro (usually
+  the product part, `-K9`, completed by the target page's structure). Wire
+  numbers and PLC start addresses are not taken over. Copy and paste works the
+  same way, except that a contact copied without its main function keeps the
+  device's full tag (`=FB+CAB1-3Q2`): pasted on a page of another location it
+  is still a contact of that device.
 - Like device definitions, macros come from the standard library, the shared
   library folder (`macros/<id>.json`) and the project's `library.json`; a
   placed macro is copied into `library.json`.

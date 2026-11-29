@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { macroFromItems } from './macros.js';
+import { clipboardItems, macroFromItems } from './macros.js';
+import { library } from './test/fixtures.js';
 import type { SchematicPage } from './schema.js';
 import { column, documentWithPage } from './test/fixtures.js';
 
@@ -49,5 +50,24 @@ describe('macros', () => {
     const placed = (doc.state.pages[pageId] as SchematicPage).items.find((i) => i.id === created[0])!;
     expect([placed.x, placed.y, placed.tag?.product]).toEqual([300, 200, 'K1']);
     expect(() => doc.apply({ type: 'placeItems', pageId, macro: 'nope', x: 0, y: 0 })).toThrow(/Unknown macro/);
+  });
+
+  it('copy and paste: a contact copied without its coil stays a contact of that device on a page of another location', () => {
+    const { doc, pageId } = documentWithPage(); // =SG+10
+    doc.apply([
+      { type: 'placeSymbol', pageId, id: 'i_k', symbol: 'coil', x: column(2), y: 120, tag: { product: 'K1' } },
+      { type: 'placeSymbol', pageId, id: 'i_c', symbol: 'no', x: column(3), y: 60, tag: { product: 'K1' } },
+      { type: 'placeSymbol', pageId, id: 'i_k2', symbol: 'coil', x: column(5), y: 120, tag: { product: 'K2' } },
+      { type: 'placeSymbol', pageId, id: 'i_c2', symbol: 'no', x: column(6), y: 60, tag: { product: 'K2' } },
+      { type: 'createPage', id: 'p_six', name: '6', structure: { function: 'SG', location: '20' } },
+    ]);
+    const page = doc.state.pages[pageId] as SchematicPage;
+    const items = clipboardItems(page, page.items.filter((i) => ['i_c', 'i_k2', 'i_c2'].includes(i.id)), library);
+    // -K1's coil is not copied: its contact keeps the full tag; -K2 is copied whole and gets renamed.
+    expect(items.map((i) => i.tag)).toEqual([{ function: 'SG', location: '10', product: 'K1' }, { product: 'K2' }, { product: 'K2' }]);
+    doc.apply({ type: 'placeItems', pageId: 'p_six', items, x: column(2), y: 60 });
+    const devices = [...doc.devices().devices.keys()];
+    expect(devices).toContain('=SG+10-K1');
+    expect(devices.filter((d) => d.includes('K1'))).toEqual(['=SG+10-K1']);
   });
 });

@@ -1,6 +1,7 @@
 // Editor state outside React: the open document, current sheet, selection,
 // tool and view settings. Components subscribe with `useEditor(selector)`.
 import {
+  clipboardItems,
   CommandError,
   projectExists,
   itemStyle,
@@ -731,7 +732,7 @@ export class EditorStore {
     if (!page) return;
     const ids = new Set(this.#state.selection.items);
     const items = page.items.filter((i) => ids.has(i.id));
-    if (items.length > 0) this.#clipboard = { items: structuredClone(items) };
+    if (items.length > 0) this.#clipboard = { items: clipboardItems(page, items, this.library) };
   }
 
   cut(): void {

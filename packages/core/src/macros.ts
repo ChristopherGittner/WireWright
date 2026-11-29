@@ -1,7 +1,10 @@
 // Macros: reusable pieces of circuit. A macro stores items with positions
 // relative to its top-left item; `placeItems` places it with new device names.
 import { CommandError } from './commands/apply.js';
-import type { LocalizedText, MacroDefinition, SchematicPage } from './schema.js';
+import type { Library } from './library.js';
+import type { Item, LocalizedText, MacroDefinition, SchematicPage } from './schema.js';
+import { itemRole } from './devices.js';
+import { effectiveTag, formatTag } from './tags.js';
 
 export interface MacroMeta {
   id: string;
@@ -30,3 +33,23 @@ export function macroFromItems(page: SchematicPage, itemIds: readonly string[], 
   };
 }
 
+
+/**
+ * Items copied from a page for pasting: contacts of a device whose main function is not copied
+ * along get the device's full tag (`=FB+CAB1-3Q2`), so on a page of another location they stay
+ * contacts of that device instead of naming a new one there.
+ */
+export function clipboardItems(page: SchematicPage, items: readonly Item[], library: Library): Item[] {
+  const role = (item: Item) => {
+    const def = library.symbol(item.symbol);
+    return def ? itemRole(item, def) : 'none';
+  };
+  const copiedMains = new Set(items.filter((i) => role(i) === 'main').map((i) => formatTag(effectiveTag(page, i, library))));
+  return items.map((item) => {
+    const copy = structuredClone(item);
+    if (role(item) === 'none' || role(item) === 'main' || item.tag?.product === undefined) return copy;
+    const tag = effectiveTag(page, item, library);
+    if (!copiedMains.has(formatTag(tag))) copy.tag = tag;
+    return copy;
+  });
+}
