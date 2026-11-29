@@ -1172,7 +1172,7 @@ function WiresDialog() {
               <td className={w.numberSource === 'derived' ? 'derived' : undefined}>{w.number}</td>
               <td>{w.ends.join(' – ')}</td>
               <td>{w.color}</td>
-              <td>{w.crossSection}</td>
+              <td>{w.crossSection.toLocaleString(doc.state.project.settings.displayLanguage)}</td>
               <td>{w.potential ?? ''}</td>
               <td>{w.cable ? `${w.cable.device}:${w.cable.core}` : ''}</td>
             </tr>
@@ -1509,7 +1509,7 @@ function PlcCardFields({ plc, onChange, cardItemId }: { plc: PlcCard; onChange: 
                   <input
                     className="extra-pins"
                     defaultValue={(c.extraPins ?? []).map((p) => (p.label ? `${p.pin}=${p.label}` : p.pin)).join(', ')}
-                    placeholder="T1=Takt"
+                    placeholder={i === 0 ? 'T1=Takt' : undefined}
                     onBlur={(e) => {
                       const extraPins = e.target.value
                         .split(',')
